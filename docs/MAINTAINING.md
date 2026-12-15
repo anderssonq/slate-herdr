@@ -2,7 +2,7 @@
 
 How to install, update and check Slate Herdr from this repo, what each module does in detail, and the known limits. `README.md` is the short version and `RECIPE.md` is the brief to build the layout from nothing.
 
-Labels such as R58, AC-B2, ADR-0008 or SIDEBAR-SPEC 11.13 point to the owner's planning notes in `.spec/`. They are not in the public repo, and neither are the files this guide names there (`SPEC.md`, `probes.md`, `tasks.md`, `baseline.sha256`, `design/rail-reference.html`). `scripts/untouched.sh` and one test of the left sidebar read that baseline, so they work only on the owner's Mac.
+Labels such as R58, AC-B2, ADR-0008 or SIDEBAR-SPEC 11.13 point to the owner's planning notes in `.spec/`. They are not in the public repo, and neither are the files this guide names there (`SPEC.md`, `probes.md`, `tasks.md`, `baseline.sha256`, `design/rail-reference.html`). `scripts/untouched.sh` and one test of the left sidebar read that baseline, so they work only on the owner's Mac; without it the test is skipped.
 
 Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "installed" means the file in the app home, "repo" means the file in the repo.
 
@@ -85,7 +85,7 @@ Mods use only the closed color names. No red, green or yellow for status. Lint r
 - P-B2-2: `v_resizable` does not keep a dragged size across a restart or a hide and show. The mod stores sizes and passes them as `.size()` on every mount. A changed `.size()` under the same id is ignored: use a new group id (ADR-0008).
 - P-B2-7: `writeTextFile` on a symlink writes through the link and keeps the mode. The editor keeps CRLF. Edit stays on for both.
 - R36: `v_resizable` and `resizable_panel` come from `gpui-base`, not `gpui-kit`. Import from the module that the d.ts says. Lint rule L17 checks it.
-- C0p (Search): Tab needs `mod:sh-search`. Enter, Cmd-Enter, the arrows and Esc reach the card `on_key_down` from the Find field, so they need no key section. A timeout stops the child process. An output of 8 MiB or more is cut without an error. `localStorage` belongs to one mod, so Search cannot read the Vault picker choice.
+- C0p (Search): Tab needs `mod:sh-search`. Enter, Cmd-Enter, the arrows and Esc reach the card `on_key_down` from the Find field, so they need no key section. A timeout stops the child process. An output of 8 MiB or more is cut without an error. `localStorage` belongs to one mod, so Vault shares its picker choice.
 
 ## 7. Measured sizes
 
@@ -122,7 +122,7 @@ Merge notes (R77, done):
 - Search has only the Results section. A click, Enter or the menu Open on a hit opens the target module (Files, Git or Vault), which shows its own preview at the hit. A click leaves Search. If the target is not in the layout, the hit expands in place and says "Files is not in this layout" (or Vault, Git).
 - Two engines. `rg` is used when it runs, else `git grep`. The footer names it. They differ: the regex dialect (Rust against POSIX extended), the 1 MB file filter (`rg` only, `git grep` shows the hit and the ⇥ expansion says the file is too large), ignore rules, and the match mark with Regex on and `git grep` (best effort). Commits use `git log --grep`.
 - A search cannot be stopped once it starts. One run at a time, 10 s limit, older results are dropped (ADR-0013).
-- OD-C-2: the Vault scope reads only `shared("herdsidian.vault")`. A vault chosen with the Vault module's own picker is not seen by Search ("No vault folder set"). `localStorage` is per mod.
+- The Vault scope reads `shared("herdsidian.vault")`, then `shared("slate-herdr.vault")`: the folder chosen with the Vault module's own picker, which Vault shares when it is chosen and at each start (1.0.1; it ended OD-C-2). A pick made before 1.0.1 is seen after Vault was shown once.
 - OD-C-3: in the Search card Tab expands the hit and no longer walks the buttons.
 
 ## 10. Known limits

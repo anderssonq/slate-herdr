@@ -25,7 +25,7 @@ import {
 } from "./vault-model.js";
 import {
   ABANDONED, chooseVault, directory, folderDeps, indexVault, itemsIn, kindOf, loadTree, newNoteDeps, readNote, renameDeps, saveDeps,
-  trashDeps, vaultPath,
+  sharePick, trashDeps, vaultPath,
 } from "./vault-source.js";
 import { askView, deleteView, flashView, namePrompt, noteButtons, stateView, viewsButton } from "./vault-card-view.js";
 import { treeView } from "./vault-tree-view.js";
@@ -83,6 +83,7 @@ export default class Vault extends View {
     Object.assign(ui, { naming: null, error: null, confirm: null, flash: null, busy: false, owner: this });
     nameState();
     if (checking()) return;
+    sharePick();
     this.setVault(vaultPath(), cx);
     cx.spawn(async (cx2) => {
       for (;;) {

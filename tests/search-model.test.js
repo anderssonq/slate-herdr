@@ -22,7 +22,7 @@
 //     rg: exec("rg", rgArgs, { cwd: root, timeout: 10000 }); git: exec("git", ["-C", root, "rev-parse", "--is-inside-work-tree"]) once per root, then exec("git", gitGrepArgs, { timeout: 10000 })
 //     commits: exec("git", commitArgs, { timeout: 10000 }); exit 1 = no hits; any other code = errorText; a reject = rejectText.
 //   readPreview(abs) -> { path, size, text }: `/usr/bin/wc -c abs` first, then ONE readTextFile when size <= 1000000; text null when the file is gone.
-//   readCommit(root, hash) -> { ok, text } through `git show`; a hash that is not 40 hex runs nothing.   vaultRoot() -> shared("herdsidian.vault") | null
+//   readCommit(root, hash) -> { ok, text } through `git show`; a hash that is not 40 hex runs nothing.   vaultRoot() -> shared("herdsidian.vault") | shared("slate-herdr.vault") | null
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { searchKit, rgJson, gitGrepOut, commitsOut, hashOf, hit, commitHit, EXEC_CAP } from "./support/search-kit.js";
@@ -612,7 +612,7 @@ test("AC-C-SRCH-32 readCommit: git show of a valid hash gives the message; a has
   assert.equal(k.host.calls.length, before);
 });
 
-test("AC-C-SRCH-17 vaultRoot reads only shared('herdsidian.vault'); the Vault module's own localStorage pick is not seen (OD-C-2)", async () => {
+test("AC-C-SRCH-17 vaultRoot reads shared('herdsidian.vault'), never the Vault module's own localStorage (its shared pick: tests/search-vault-pick.test.js)", async () => {
   const k = await searchKit();
   const { vaultRoot } = await io();
   assert.equal(vaultRoot(), null);

@@ -160,8 +160,11 @@ test("AC-LSB-5 sidebar-top, spaces and agents use sh-side; the footer is sh-usag
   assert.deepEqual(others, [], `blocks that still use sheet-side: ${others.join(", ")}`);
 });
 
-test("AC-LSB-5 the shipped sheet-side is byte-identical to the baseline (no file added, none changed)", () => {
-  const lines = readFileSync(repo(".spec/baseline.sha256"), "utf8").split("\n").filter((l) => l.includes("/mods/sheet-side/"));
+// The baseline is a private file of the owner's Mac: without it (a public clone) there is nothing to compare with. With it, the test runs.
+const baseline = repo(".spec/baseline.sha256");
+const noBaseline = !existsSync(baseline) && "needs the owner's private .spec/baseline.sha256";
+test("AC-LSB-5 the shipped sheet-side is byte-identical to the baseline (no file added, none changed)", { skip: noBaseline }, () => {
+  const lines = readFileSync(baseline, "utf8").split("\n").filter((l) => l.includes("/mods/sheet-side/"));
   assert.ok(lines.length >= 8, "baseline lists the sheet-side files");
   for (const l of lines) {
     const [hash, ...path] = l.split(/\s+/);

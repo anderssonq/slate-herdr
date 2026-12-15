@@ -54,7 +54,7 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
 | Module | Key | What you do there |
 |---|---|---|
 | **Files** | `⇧⌘E` | Browse, edit, move, rename and create files. Git marks in the tree, undo for moves and the Trash. |
-| **Search** | `⇧⌘F` | Search files, commits and notes ([one limit](#what-it-is-not)) at once. Replace across files after you review each change. |
+| **Search** | `⇧⌘F` | Search files, notes and commits at once. Replace across files after you review each change. |
 | **Changes** | `⇧⌘G` | Read the diff, stage a file or one hunk, mark files as viewed, commit. |
 | **Git** | `⇧⌘H` | History with its graph, branches, tags, stashes, compare, pull requests. |
 | **Vault** | `⇧⌘O` | Read and edit an Obsidian vault, or any folder of Markdown, with a local graph. |
@@ -191,8 +191,6 @@ Mods can run programs, so here is what these do.
 
 - **Not an IDE.** It is for reading, checking and small fixes. It has no language server and no debugger.
 - **Not an Obsidian replacement.** The graph is one step around the open note, and there are no plugins.
-- **Search finds notes only in the vault of Herdsidian.** A vault you choose in the Vault module itself is not
-  searched yet: the Vault scope says "No vault folder set".
 - **Not for Linux or Windows yet.** It uses macOS programs such as `trash`, and I only test there.
 - **Subagents is for Claude Code only**, and it reads files with no public format: an update can break it.
 - **The modules read this Mac only.** In a space on another machine the terminals work as always, and most modules
@@ -212,8 +210,7 @@ scripts/demo.sh      # a separate window with invented data; `scripts/demo.sh st
 scripts/film.sh      # makes the pictures of this page again (ffmpeg and Chrome)
 ```
 
-The tests need Herdr installed. In a clone one of them always fails, because it compares Herdr's mods with a private
-list of my Mac (`tests/side-clone.test.js`). On a busy machine a few `live-cx` tests can fail too: run those alone.
+The tests need Herdr installed. On a busy machine a few `live-cx` tests can fail: run those alone.
 [`CHANGELOG.md`](CHANGELOG.md) says what each version brings.
 
 ## Thanks

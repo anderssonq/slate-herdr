@@ -110,10 +110,9 @@ export async function readCommit(root, hash) {
   }
 }
 
-// The vault folder Herdsidian chose: only shared("herdsidian.vault") (the Vault module's own pick is not seen, OD-C-2).
+// The vault folder, in the order of the Vault module: the one of Herdsidian, then the pick Vault shares (vault-source.js).
 export function vaultRoot() {
-  const v = shared("herdsidian.vault");
-  return typeof v === "string" && v ? v : null;
+  return [shared("herdsidian.vault"), shared("slate-herdr.vault")].find((v) => typeof v === "string" && v) ?? null;
 }
 
 // Copies the text, focuses the agent and pastes it when the focus arrived. Paste only: the person reviews and submits.

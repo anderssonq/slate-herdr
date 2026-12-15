@@ -1,6 +1,6 @@
 // The host side of the Vault: which folder, the folder listing and the note index, and the disk dependencies the pure
 // model takes (vault-model.js). Imports herdr, so Node tests do not import it.
-import { exec, readTextFile, writeTextFile, pickFolder, shared } from "herdr";
+import { exec, readTextFile, writeTextFile, pickFolder, shared, setShared } from "herdr";
 import { HIDDEN, dirOf, leafOf } from "./notes.js";
 import { WORKSPACE, needsTimes, parseOrder, sortEntries } from "./note-order.js";
 import { buildIndex, updateIndex, missingRaw } from "./graph.js";
@@ -13,6 +13,8 @@ const host = { exec };
 // Herdsidian publishes its vault here; the own pick is the fallback when it is not running or has none.
 const SHARED_VAULT = "herdsidian.vault";
 const OWN_VAULT = "sh-vault.vault";
+// localStorage belongs to one mod: the own pick is shared here for Search (search-io.js, vaultRoot).
+const SHARED_PICK = "slate-herdr.vault";
 
 export function vaultPath() {
   const shown = shared(SHARED_VAULT);
@@ -24,7 +26,14 @@ export function vaultPath() {
 export async function chooseVault() {
   const path = await pickFolder({ prompt: "Choose a vault folder" });
   if (path) localStorage.setItem(OWN_VAULT, path);
+  sharePick();
   return path;
+}
+
+// Also called when Vault starts, for a pick made before it was shared.
+export function sharePick() {
+  const path = localStorage.getItem(OWN_VAULT);
+  if (path && shared(SHARED_PICK) !== path) setShared(SHARED_PICK, path);
 }
 
 // The order Obsidian shows this vault in, or null when workspace.json names none (or is missing): the caller then takes its own

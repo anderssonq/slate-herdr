@@ -176,6 +176,7 @@ export default class Module extends View {
     if (query.trim() === "") { this.clear(); cx.notify(); return; }
     const place = this.place();
     const request = { id: ++this.runSeq, query, prefs: this.prefs(), place: { cwd: place.cwd, on: place.on }, vault: vaultRoot(), folder: this.filter?.folder ?? "", replace: this.replacing ? this.replaceField.value() : undefined };
+    this.vaultAsked = request.vault;
     this.loading = true;
     const step = this.queue.ask(request);
     if (step.start) this.start(step.start, cx);
@@ -282,6 +283,15 @@ export default class Module extends View {
       if (this.field.value().trim() !== "") this.runNow(c);
       c.notify();
     });
+  }
+
+  // Another vault than the one of the results on screen: search again by itself, once for each change.
+  followVault(cx) {
+    const vault = vaultRoot();
+    if (!this.result || this.result.request.vault === vault) { this.vaultAsked = undefined; return; }
+    if (this.vaultAsked === vault || !this.prefs().scopes.includes("vault")) return;
+    this.vaultAsked = vault;
+    cx.spawn(async (c) => this.runNow(c));
   }
 
   // The clear Button: the whole folder again, with the same query and the stored scopes.
@@ -492,6 +502,7 @@ export default class Module extends View {
     this.place();
     this.consumeMenu(cx);
     this.consumeFolder(cx);
+    this.followVault(cx);
     const prefs = this.prefs(), sections = this.sections();
     const font = settings()?.font_family ?? null;
     const on = {

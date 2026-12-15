@@ -183,9 +183,9 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 - **Read only what is on screen.** A module reads while it is the active child and the panel shows. Changes, Git,
   Subagents and the rail also wait for `window()?.visible`: in a covered window they read nothing, so "Loading…"
   behind another app is normal.
-- **Search does not see every vault.** It reads `shared("herdsidian.vault")`, which Herdsidian sets. The folder
-  chosen in the Vault module is in that mod's own `localStorage`, and no other mod can read it. A fresh build
-  should share it.
+- **`localStorage` belongs to one mod.** Vault keeps its folder there, so it also writes it to
+  `shared("slate-herdr.vault")`, when it is chosen and at each start. Search reads `shared("herdsidian.vault")` first,
+  which Herdsidian sets, and then that one.
 - **The `cx` of a render dies after it.** Start every wait from `cx.spawn`, and give each read a ticket, so a late
   answer about the last folder or pane is dropped.
 - **`v_resizable` keeps its sizes by group id.** To set new sizes from code, change the id. It comes from
@@ -214,7 +214,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   a color.
 - A press on a file in Files opens it in Preview. A change made outside while you edit stops the save.
 - With one file changed, the rail shows 1, Changes draws its diff, and Stage moves it to Staged. Commit asks first.
-- Search finds one word in a file and in a commit, and in a note when Herdsidian has a vault. A press on the file result opens Files at that line.
+- Search finds one word in a file, in a commit and in a note of the vault chosen in Vault. A press on the file result opens Files at that line.
 - With Replace on, nothing is written before "Replace N matches", and Undo gives the same bytes back.
 - Git draws the lanes of a merge. Push shows a card, and no command has a force flag.
 - A wikilink in Vault opens the other note, and Graph shows the notes around it.
