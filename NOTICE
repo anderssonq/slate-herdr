@@ -1,0 +1,45 @@
+Slate Herdr
+
+Third-party code from herdr-powertools
+
+lib/pace.js is copied unchanged, and lib/usage-limits.js is a port of limits.js, from
+herdr-powertools (https://github.com/stefanoginella/herdr-powertools),
+packages/agent-usage/mods/agent-usage, at commit f486492c8d7d173ed9b89b0db185f2f73cddae2c.
+
+Copyright 2026 Stefano Ginella
+
+Both files are licensed under the Apache License, Version 2.0. The license text is in
+LICENSES/Apache-2.0.txt.
+
+The Files module uses more parts of herdr-powertools, packages/file-explorer/mods/file-explorer, at commit
+2ea33a149f09506cf113e819321f73fb19b4bb74: lib/icon-map.js is copied unchanged (icons/map.js); lib/file-icons.js,
+mods/sh-files/files-selection-model.js and mods/sh-files/files-ops-model.js are modified ports of parts of icons.js,
+selection.js and ops.js. Copyright 2026 Stefano Ginella, Apache License, Version 2.0 (LICENSES/Apache-2.0.txt).
+
+The file and folder icons in mods/sh-files/icons are from Material Icon Theme 5.40.0
+(https://github.com/material-extensions/vscode-material-icon-theme), Copyright (c) 2025 Material Extensions, under the
+MIT License (LICENSES/material-icon-theme-MIT.txt).
+
+lib/syntax.js is a modified port of syntax.js from herdr-powertools, packages/git-diff/mods/git-diff, at commit
+2ea33a149f09506cf113e819321f73fb19b4bb74. Copyright 2026 Stefano Ginella, Apache License, Version 2.0 (LICENSES/Apache-2.0.txt).
+
+mods/sh-side/side-folders.js is a modified port of model.js from herdr-powertools, packages/spaces-sidebar/mods/spaces-sidebar,
+at commit 2ea33a149f09506cf113e819321f73fb19b4bb74. Copyright 2026 Stefano Ginella, Apache License, Version 2.0
+(LICENSES/Apache-2.0.txt).
+
+lib/git-refs.js (with its copy in mods/sh-git) is a modified port of refs.js from herdr-powertools, packages/git-panel/mods/git-panel,
+at commit 2ea33a149f09506cf113e819321f73fb19b4bb74. Copyright 2026 Stefano Ginella, Apache License, Version 2.0
+(LICENSES/Apache-2.0.txt).
+
+lib/git-hub.js (with its copy in mods/sh-git) is a modified port of parts of hub.js from herdr-powertools,
+packages/git-panel/mods/git-panel, at commit 2ea33a149f09506cf113e819321f73fb19b4bb74. Copyright 2026 Stefano Ginella, Apache License,
+Version 2.0 (LICENSES/Apache-2.0.txt).
+
+mods/sh-side and mods/sh-tabs are modified copies of sheet-side and sheet-tabs, two mods that ship with the Herdr app 0.1.21
+(https://herdr.dev), Apache License, Version 2.0 (LICENSES/Apache-2.0.txt). mod.json of each one names its source. Changed: the files
+main.js, agents.js, menus.js and spaces.js of sh-side and main.js of sh-tabs; the other new files are ours.
+
+Everything else is Copyright (c) 2026 Andersson Quintero, under the MIT License (LICENSE). Parts of it come from Herdsidian
+(https://github.com/anderssonq/herdsidian), same author and license.
+
+Slate Herdr is not affiliated with Herdr, Cursor, Obsidian, Anthropic, OpenAI or any other product it names.

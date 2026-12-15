@@ -1,0 +1,22 @@
+{
+  "layout:slate-herdr": {
+    "cmd-shift-e": "sh-rail.files",
+    "cmd-shift-f": "sh-rail.search",
+    "cmd-shift-g": "sh-rail.changes",
+    "cmd-shift-h": "sh-rail.git",
+    "cmd-shift-o": "sh-rail.vault",
+    "cmd-shift-m": "sh-rail.full",
+    "cmd-shift-u": "sh-usage.open"
+  },
+  "mod:sh-vault": {
+    "cmd-enter": "sh-vault.send",
+    "cmd-s": "sh-vault.save",
+    "cmd-e": "sh-vault.mode"
+  },
+  "mod:sh-files": {
+    "cmd-s": "sh-files.save"
+  },
+  "mod:sh-search": {
+    "tab": "sh-search.expand"
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The surroundings of the window in the README pictures, 1920x1200, rendered by scripts/film.sh in headless Chrome:
+       #back          the backdrop behind the glass
+       #hole-<top>    the same backdrop with a rounded hole for the window, <top> px from the top
+       #cap|key|text  one caption of the GIF, on a clear background
+     System fonts, no network. -->
+<html><head><meta charset="utf-8"><style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1200px; overflow: hidden; }
+  .back { background: radial-gradient(1500px 800px at 22% -8%, #3a3934 0%, #1a1915 48%, #0b0a08 100%); }
+  .cap { position: absolute; left: 0; right: 0; bottom: 24px; height: 60px; display: flex; gap: 20px; align-items: center; justify-content: center;
+    font: 500 34px/1 -apple-system, "SF Pro Text", sans-serif; color: #edecec; }
+  kbd { font: 500 30px/1 ui-monospace, "SF Mono", Menlo, monospace; padding: 11px 18px; border-radius: 12px; border: 2px solid #5a5850; background: #1b1913; }
+</style></head><body><script>
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (hash.startsWith("cap|")) {
+    const [, key, text] = hash.split("|"), cap = document.body.appendChild(document.createElement("div"));
+    cap.className = "cap";
+    if (key) cap.appendChild(document.createElement("kbd")).textContent = key;
+    cap.appendChild(document.createElement("span")).textContent = text;
+  } else document.documentElement.className = "back";
+  if (hash.startsWith("hole-")) {
+    const top = Number(hash.slice(5)), x = 128, w = 1664, h = 1040, r = 18;
+    const d = `M0 0H1920V1200H0Z M${x + r} ${top}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+    document.documentElement.style.clipPath = `path(evenodd, "${d}")`;
+    // One line just outside the hole: the edge of the window.
+    document.body.innerHTML = `<div style="position:absolute;left:${x - 1}px;top:${top - 1}px;width:${w + 2}px;height:${h + 2}px;border-radius:${r + 1}px;border:1px solid #4a4841"></div>`;
+  }
+</script></body></html>

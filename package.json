@@ -1,0 +1,10 @@
+{
+  "name": "slate-herdr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node scripts/lint.js",
+    "compare": "node scripts/compare.js"
+  }
+}
