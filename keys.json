@@ -6,7 +6,8 @@
     "cmd-shift-h": "sh-rail.git",
     "cmd-shift-o": "sh-rail.vault",
     "cmd-shift-m": "sh-rail.full",
-    "cmd-shift-u": "sh-usage.open"
+    "cmd-shift-u": "sh-usage.open",
+    "cmd-shift-p": "mod.open:sh-palette"
   },
   "mod:sh-vault": {
     "cmd-enter": "sh-vault.send",

@@ -42,7 +42,8 @@ are pills, 24 or 28 px high.
 
 **Left to right:**
 
-1. **Sidebar** (glass). A 46 px top row with the fold button, and a square "Search or run" field. **Spaces**:
+1. **Sidebar** (glass). A 46 px top row with the fold button, and a square "Search or run" field: it opens a popup that
+   finds spaces, agents and commands in one list. **Spaces**:
    a 10 px square with a radius of 2 in the color of the space (or its letter, an option), the name, the branch, the commits ahead. Then folders and a folded
    "Archived". **Agents**, under a divider that can be dragged: the groups Needs you, Done, Working and Idle,
    each with its count. A row has the icon of the program, the space, the task, the age and a 12 px shape. The
@@ -86,7 +87,7 @@ A subagent of the focused pane adds one to the badge of its rail button while it
 notice says `<type> finished`, and a press on the notice opens the module.
 
 **Rail and keys.** A press on a module shows it. On the open module it hides the panel, and on another one it
-switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `⇧⌘O` Vault, `⇧⌘M` full width, `⇧⌘U` Usage.
+switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `⇧⌘O` Vault, `⇧⌘M` full width, `⇧⌘U` Usage, `⇧⌘P` Search or run.
 Drag a rail button to move it. The order is kept.
 
 **Full width** hides the work column, and the panel takes its place. The left sidebar stays. The next press gives the
@@ -141,6 +142,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
 | `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents` | One module each |
 | `sh-replace` | The review dialog of Replace: checks, writes, Undo |
+| `sh-palette` | The popup of "Search or run": spaces, agents and commands. No block of the layout holds it; `mod.open` shows it |
 | `sh-usage` | The footer (`part: "foot"`) and the Usage dialog (`role: "dialog"`) |
 
 It also uses the shipped `sheet-pane` (the terminal header) and `sheet-side` (the machines menu), and the
@@ -152,15 +154,15 @@ shipped dialogs, menus and notices.
 seconds and runs once. A right-click menu is a second copy of the same mod in a popup, with `props.menu`: it draws
 the rows, and the first copy does the work. The folded sections, the rail order and the diff settings are in `shared()` too.
 
-**`herdr` functions:** `agents`, `appHome`, `checking`, `closeOverlay`, `exec`, `focused`, `hc`, `home`, `keys`,
-`knownAgents`, `layout`, `layoutOptions`, `machines`, `nextCommand`, `notify`, `openOverlay`, `panes`, `pickFolder`,
-`props`, `readTextFile`, `run`, `setAgentOrder`, `setShared`, `settings`, `shared`, `spaces`, `terminals`, `theme`,
+**`herdr` functions:** `agents`, `appHome`, `checking`, `closeOverlay`, `commands`, `exec`, `focused`, `hc`, `home`, `keys`,
+`knownAgents`, `layout`, `layoutOptions`, `layouts`, `machines`, `nextCommand`, `notify`, `openOverlay`, `panes`, `pickFolder`,
+`props`, `readTextFile`, `run`, `setAgentOrder`, `setShared`, `settings`, `shared`, `spaces`, `terminals`, `theme`, `themes`,
 `updates`, `watchFolder`, `window`, `writeTextFile`.
 
 **Commands:** `layout.select`, `layout.show`, `layout.hide`, `layout.toggle`, `layout.resize`; `terminal.paste`,
 `terminal.pin`, `terminal.peek`; `pane.focus`; `space.new`, `space.close`, `space.rename`, `space.move`,
 `space.select`; `tab.select`, `tab.close`, `tab.move`, `tab.rename`, `tab.next`, `tab.prev`; `window.close`,
-`window.minimize`, `window.maximize`; `mod.open`, `app.palette`, `app.settings`.
+`window.minimize`, `window.maximize`; `mod.open`, `app.settings`.
 
 **Programs:** `git`; `rg` (else `git grep`); `gh` for pull requests; `/usr/bin/trash`, `find`, `stat`, `awk`,
 `sips`, `open` and `osascript` for files, pictures and the clipboard; `/usr/bin/jq` and `pgrep` for subagents;
@@ -195,7 +197,8 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   wrapper, try the children of the process. A transcript repeats the same usage on each line of one message, so
   count it once for each message id.
 - **The files of Claude Code have no public format.** Say so in words when they cannot be read.
-- **Clones do not get updates.** After a Herdr update, compare `sh-side` and `sh-tabs` with the shipped mods.
+- **Clones do not get updates.** After a Herdr update, compare `sh-side` and `sh-tabs` with the shipped mods, and
+  `sh-palette` with `frame/palette`.
 - **`image()` draws only below the app home.** Changes copies pictures to the temporary folder and reaches them
   through one link, `slate-herdr-images`, in the app home.
 - **Limits.** Text files over 1 MiB are not edited. Replace takes 5,000 matches. Git asks GitHub once a minute at
@@ -205,7 +208,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 
 ## Done when
 
-- `herdr-app check` passes for the eleven `sh-*` mods, and `herdr-app status` has an empty `errors` list.
+- `herdr-app check` passes for the twelve `sh-*` mods, and `herdr-app status` has an empty `errors` list.
 - The active tab and the terminal card look like one surface, and the desktop shows blurred behind the rest.
 - Each module key opens its module, hides it when pressed again, and switches from another one. The rail marks
   the right button, and the open module is the same after a restart.

@@ -18,12 +18,13 @@ Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "instal
 | `mods/sh-replace` (the Replace dialog, section 19) | `mods/` |
 | `mods/sh-subagents` (the Subagents module, section 21) | `mods/` |
 | `mods/sh-usage` (the footer and the Usage dialog) | `mods/` |
+| `mods/sh-palette` (the palette of "Search or run", section 22) | `mods/` |
 | `keys.json` sections | merged into `keys.json` (section 3) |
 
 Notes:
 - Each mod folder holds its own byte copies of the `lib/` files it needs. A mod cannot import from another folder. After you change a file in `lib/`, copy it into every mod that holds a copy. Lint rule L6 fails if a copy differs.
 - Some `lib/` files are copies of Herdsidian files. They are listed with their hash in `scripts/upstream.json`. Do not edit them.
-- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), and `archive.js` (Herdsidian's with its own key and without three unused functions, R129). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
+- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), and `archive.js` (Herdsidian's with its own key and without three unused functions, R129), and `agent-labels.js` (a part of the shipped `sheet-side/agents.js`). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
 - `sh-tabs` is a clone of the shipped `sheet-tabs` and `sh-side` is a clone of the shipped `sheet-side`. The shipped mods are never edited. Do not run `mod.clone` again over an edited clone.
 
 ## 2. Which copy wins
@@ -44,7 +45,7 @@ It sorts the keys (the same as `jq -S`) and sets the glass fields to one value b
 
 1. Make a backup: `cp ~/.config/herdr-app/keys.json ~/.config/herdr-app/keys.json.bak-<date>`.
 2. Add these sections from the repo `keys.json` and keep every other section of the installed file:
-   - `layout:slate-herdr` (rail keys: files, search, changes, git, vault, full width, and Usage)
+   - `layout:slate-herdr` (rail keys: files, search, changes, git, vault, full width, Usage and the palette)
    - `mod:sh-vault` (send, save, mode)
    - `mod:sh-files` (save)
    - `mod:sh-search` (`tab` expands a hit)
@@ -65,7 +66,8 @@ Herdr updates replace the shipped mods. The clones do not follow. After an updat
 1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, and `mods/sh-side` against the shipped `sheet-side`, file by file.
 2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look, the shape marks, and in `sh-side` the folders and Archived of section 15).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
-4. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
+4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
+5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
 
 Lint without the shipped mods installed gives a false L5 on `sh-tabs` (R14). Lint rule L17 is skipped when the `herdr.d.ts` and `gpui-kit.d.ts` files are missing.
 
@@ -343,7 +345,8 @@ Limits:
 What it shows:
 
 - A sixth module, Subagents, follows the focused pane. For a Claude Code pane it lists the subagents of that agent's session: "Working · N" (open) and "Finished · N" (collapsed; Finished, Stopped and Interrupted, each with its word). A row shows the shape, the description, the time, `type · model · tokens` and the last step. A subagent launched by another one is drawn under it, or says "from <type>".
-- A press on a row opens "Steps · <description>": the result (12 lines, then "Show all"), Copy result, Open transcript, then the steps, newest first. A second press closes it.
+- A press on a row opens "Steps · <description>": the result as Markdown (12 lines, then "Show all", which gives the box the free height), Copy result, Open transcript, then the steps, newest first. A second press closes it.
+- The result can come from a web page: raw HTML shows as text, only http and https links open, and an image never loads (`markdownText` puts a word joiner between `!` and `[`). So code with `![` that you select and copy from the box holds that unseen character; Copy result copies the original text. A line keeps its own line through two spaces at its end, outside fenced code only; a code block that holds an indented fence of its own can end early for this rule, and then some line breaks differ.
 - The rail button shows how many subagents of the focused pane are Working (no badge at 0, "99+" above 99). When one of them finishes, a notice says "<type> finished"; a press on it shows the module. Notices are for the focused pane only.
 - Times are in minutes. A Working subagent with no activity for 10 minutes says "Working · quiet N min" and is not counted. Tokens are input, cache writes and output; cache reads are only in the tooltip.
 
@@ -378,3 +381,13 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
   3. With jq, write a temp file that adds a NEW key `SubagentStop` beside `Stop` under `hooks`: `[{"hooks":[{"type":"command","command":"/bin/sh '<home>/.claude/hooks/slate-herdr-subagent-stop.sh'","timeout":5}]}]`. Check the temp file with `/usr/bin/jq . <file>` and that every other key is unchanged, then move it over `settings.json`. A broken file would also turn off the guard hooks, so never edit it by hand.
   4. New sessions pick it up; running sessions may need a restart.
 - Undo: remove only the `SubagentStop` key with jq (temp file, checked with `/usr/bin/jq .`, then moved over), and delete the script. The named backup is the fallback; restoring it also drops any later change to the settings.
+
+## 22. The palette: Search or run
+
+- `mods/sh-palette` lists spaces, agents and commands. The field of `sh-side` and `cmd-shift-p` (in `layout:slate-herdr` only) run `mod.open sh-palette`; in other layouts the key keeps `app.palette`. `cmd-p` keeps Herdr's picker.
+- Why a mod: `app.palette` is drawn by `frame/palette`, which Herdr writes again on every start, and the `palette` key of a `mod.json` takes fixed entries only.
+- `main.js` (the view) and `palette-commands.js` (the commands) are a modified copy of `frame/palette/main.js` of Herdr 0.1.21. After an update, diff them and port what changed. New commands show up by themselves: they come from `commands()`. `palette-model.js` (places, match, order) is ours.
+- An agent has the same name as in the sidebar: both use `lib/agent-labels.js`. Two agents that read the same in one space also show their tab, and in one tab their pane.
+- Archived spaces and agents are listed last and say "Archived". Going to one does not restore it.
+- Recent holds commands only and is separate from the recent list of Herdr's palette (`localStorage` is per mod).
+- A solo home (section 8) does not hold this mod, so the search field does nothing there. Use `scripts/demo.sh` to see it.

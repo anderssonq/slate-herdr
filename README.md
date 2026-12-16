@@ -80,6 +80,9 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
   </tr>
 </table>
 
+**One search for everything.** `⇧⌘P`, or a press on "Search or run", finds a space by its name, branch or machine,
+an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
+
 **Agents by what they need.** The list on the left groups them: Needs you, Done, Working, Idle. The state is
 a shape, not a color: a triangle, a check, a turning arc, a pause. Spaces can go in folders, and both spaces
 and agents can be archived without closing anything.
@@ -154,6 +157,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 | `⇧⌘E` `⇧⌘F` `⇧⌘G` `⇧⌘H` `⇧⌘O` | Files, Search, Changes, Git, Vault. The key of the open module hides it. |
 | `⇧⌘M` | Full width, and back |
 | `⇧⌘U` | Usage |
+| `⇧⌘P` | Search or run: spaces, agents and commands |
 | `⌘S` | Save, in Files and Vault |
 | `⌘E` / `⌘↵` | Vault: edit or read / send the note to the agent |
 | `⇥` | Search: open a result in place |
@@ -232,8 +236,8 @@ work and mine:
 
 Also:
 
-- **[Herdr](https://herdr.dev)**, for an app that is open to all of this. The left sidebar and the tabs are changed
-  copies of its own mods.
+- **[Herdr](https://herdr.dev)**, for an app that is open to all of this. The left sidebar, the tabs and the palette are
+  changed copies of its own.
 - **[Herdsidian](https://github.com/anderssonq/herdsidian)**, the base of this layout. Much of the code of Files, Changes,
   Git, Vault and Usage started there.
 - **[Cursor](https://cursor.com)**, for the look, and **[Obsidian](https://obsidian.md)**, for the way I keep my notes.
