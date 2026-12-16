@@ -2,6 +2,16 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.1.0
+
+### Added
+- "Search or run" finds spaces and agents, next to every command: by name, branch, machine, task, program or state. `⇧⌘P` opens it.
+  After an update, copy `mods/sh-palette` too and merge the new key of `keys.json`.
+- Subagents shows the result as Markdown: titles, lists, tables, code and links. "Show all" uses the free height.
+
+### Fixed
+- Long lines of a subagent's result no longer sit on top of each other, and its lists and code keep their indent.
+
 ## 1.0.1
 
 ### Fixed

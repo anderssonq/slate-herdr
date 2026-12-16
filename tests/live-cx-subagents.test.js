@@ -7,7 +7,7 @@
 //                  a press is on_item_click(key, cx) of the list; the keys are read from the drawn list, never written here.
 //   section header an element whose id is the section id ("working", "finished", "steps"); its text is the title: "Working · 2",
 //                  "Finished · 1", "Steps" and "Steps · <description>" while a subagent is selected.
-//   steps          buttons "sub-copy" (Copy result) and "sub-open" (Open transcript), "sub-result" (the result box, one text per line),
+//   steps          buttons "sub-copy" (Copy result) and "sub-open" (Open transcript), "sub-result" (the result box, one Markdown TextView),
 //                  "sub-result-all" (Show all / Show less). Header buttons come from lib/ui.js (id "full-width").
 //   one shared key slate-herdr.sections.subagents, written once per press that changes it (ensureOpen / toggleCollapsed).
 //   cx.notify()    asked once per cycle at most, and only when the drawn model changed (C4).
@@ -88,7 +88,9 @@ function keyShowing(m, list, text) {
   return key;
 }
 const rowText = (m, list, key) => m.texts(m.row(list, key)).join(" | ");
-const resultLines = (m) => m.texts(m.byId("sub-result"));
+// The result is one Markdown text (TextView), read line by line.
+const markdownIn = (node) => (node && typeof node === "object" && "kids" in node ? [...(node.kind === "text-view" ? [node.arg.markdown] : []), ...node.kids.flatMap(markdownIn)] : []);
+const resultLines = (m) => markdownIn(m.byId("sub-result")).flatMap((text) => text.split("\n"));
 const hundred = (n, label = "result line") => Array.from({ length: n }, (_, i) => `${label} ${i + 1}`).join("\n");
 
 const WORDS = {

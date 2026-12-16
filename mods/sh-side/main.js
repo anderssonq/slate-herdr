@@ -37,10 +37,10 @@ export default class SheetSide extends View {
   }
 
   search(t, mac, width) {
-    const hint = formatShortcut(keys().find(k => k.section === "global" && k.action === "app.palette")?.keys, mac);
+    const hint = formatShortcut(keys().find(k => k.section === "layout:slate-herdr" && k.action === "mod.open:sh-palette")?.keys, mac);
     return h_flex().id("sheet-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(4)
       .border_1().border_color(t.border).bg(cardFill(t)).text_color(t.dim).hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer()
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("app.palette"))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("mod.open", { name: "sh-palette" }))
       .child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none())
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).child("Search or run"))
       .when(Boolean(hint) && width >= 210, el => el.child(div().flex_none().text_size(11).text_color(t.muted).child(hint)));

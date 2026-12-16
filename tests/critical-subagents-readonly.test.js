@@ -584,7 +584,8 @@ async function runFlows() {
   };
   for (const v of [m, r]) { const draw = v.draw; v.draw = () => { const t = draw(); shown(v, t); return t; }; }
   const log = {};
-  const drew = (text) => () => m.texts().some((t) => t.includes(text));
+  const drew = (text) => () => m.texts().some((t) => t.includes(text))
+    || w.k.walk(m.tree).some((n) => n.kind === "text-view" && n.arg.markdown.includes(text));
 
   log.listed = await until(w, m, () => JSON.stringify(keysOf(m)) === JSON.stringify([ID.w1, ID.w2, ID.w3, ID.w4].sort()));
   log.railBaseline = await until(w, r, () => badgeOf(r) === "1");

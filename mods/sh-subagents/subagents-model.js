@@ -1,7 +1,7 @@
 // Subagents module model (plan SUB.2): sections, tree, read queue, labels, step rows, result, signature.
 // Pure: it imports only the byte copies of lib (./subagents.js, ./subagents-claude.js) and ./sections.js. No herdr, no gpui, no clock of its own
 // (`now` comes in), no io. Every function is total.
-import { WORDS, STATE_WORDS, MODULE_MS, oneLine } from "./subagents.js";
+import { WORDS, STATE_WORDS, MODULE_MS, markdownText, oneLine } from "./subagents.js";
 import { emptyDetail } from "./subagents-claude.js";
 import { ensureOpen, toggleCollapsed } from "./sections.js";
 
@@ -233,12 +233,13 @@ export function resultOf(row, detail) {
   return { text: null, reason: WORDS.NO_RESULT_TEXT };
 }
 
-// 12 lines unless `all`; each line is cleaned, the box keeps the line breaks.
+// 12 lines unless `all`: `lines` are the cleaned ones, `markdown` is the same cut as the box draws it.
 export function resultView(text, all) {
   const raw = typeof text === "string" ? text.replace(/\s+$/, "") : "";
   const lines = raw === "" ? [] : raw.split(/\r\n|\r|\n/).map((l) => oneLine(l, WHOLE));
   const more = all !== true && lines.length > RESULT_LINES;
-  return { lines: all === true ? lines : lines.slice(0, RESULT_LINES), more };
+  const shown = more ? raw.split(/\r\n|\r|\n/).slice(0, RESULT_LINES).join("\n") : raw;
+  return { lines: more ? lines.slice(0, RESULT_LINES) : lines, markdown: markdownText(shown), more };
 }
 
 // One string of everything drawn: equal strings mean no render.

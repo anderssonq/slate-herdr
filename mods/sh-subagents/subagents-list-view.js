@@ -1,4 +1,4 @@
-// The two lists of the Subagents module (Working and Finished): one virtual list each, 58 px rows. A row has no id and no handler of its
+// The two lists of the Subagents module (Working and Finished): one virtual list each, 66 px rows. A row has no id and no handler of its
 // own: the press is the list's on_item_click, and its key is the subagent id (Herdr throws on a handler inside a row).
 // State is a shape and a word, in `foreground` or `muted` only (ADR-0003). Pure functions of a plain model.
 import { div, svg } from "gpui-kit";
@@ -12,7 +12,7 @@ export const ICONS = {
   close: "mods/sh-subagents/close.svg",
   blocked: "mods/sh-subagents/blocked.svg",
 };
-const ROW_H = 58;
+const ROW_H = 66;
 const INDENT = 14;
 const ICON = 14;
 

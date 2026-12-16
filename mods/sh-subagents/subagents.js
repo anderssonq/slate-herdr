@@ -86,6 +86,28 @@ export function oneLine(text, max = STEP_MAX) {
   return `${points.slice(0, limit - 1).join("").trimEnd()}…`;
 }
 
+// Two spaces (a hard break) at the end of a line keep it from running into the next one. Fenced code stays as written: there the spaces
+// would be copied, and a shell line that ends in a backslash would break.
+const FENCE = /^(?:\s|>|[-*+]\s|\d+[.)]\s)*(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
+function keepLines(lines) {
+  let fence = null;
+  return lines.map((line, i) => {
+    const mark = FENCE.exec(line);
+    if (fence) {
+      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !mark[2].trim()) fence = null;
+      return line;
+    }
+    if (mark) { fence = mark[1]; return line; }
+    return line.trim() && lines[i + 1]?.trim() ? `${line.trimEnd()}  ` : line;
+  });
+}
+
+// A result as Markdown for TextView. The indent and the lines stay. The text can come from a web page, so a word joiner after the "!" keeps
+// `![…](url)` from being an image: nothing is loaded from the network. It is in code too, where a selection copies it unseen: telling code
+// from text here could differ from TextView and let an image through.
+export const markdownText = (text) => keepLines(text.replace(ANSI, "").split(/\r\n|\r|\n/)
+  .map((line) => line.replace(/\t/g, "    ").replace(HIDDEN, " "))).join("\n").replace(/!(?=\[)/g, "!\u2060");
+
 // ---- state and rows ----
 
 const isTime = (v) => typeof v === "number" && Number.isFinite(v);

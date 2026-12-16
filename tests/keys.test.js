@@ -21,10 +21,11 @@ const BINDINGS = {
   "cmd-shift-o": "sh-rail.vault",
   "cmd-shift-m": "sh-rail.full",
   "cmd-shift-u": "sh-usage.open", // usage plan Q1 and A7b: the Usage dialog
+  "cmd-shift-p": "mod.open:sh-palette", // the palette with spaces and agents, over app.palette in this layout only
 };
 const MODULES = ["files", "search", "changes", "git", "vault"];
 
-test("AC-RAIL-4 keys.json has the layout:slate-herdr section with the six rail chords and the Usage chord", () => {
+test("AC-RAIL-4 keys.json has the layout:slate-herdr section with the six rail chords, the Usage chord and the palette chord", () => {
   assert.deepEqual(keys()["layout:slate-herdr"], BINDINGS);
 });
 
@@ -46,9 +47,10 @@ test("R21 the mod:sh-vault section binds cmd-enter send, cmd-s save, cmd-e mode,
   for (const action of Object.values(section)) assert.match(action, /^sh-vault\.[a-z]+$/);
 });
 
-test("AC-RAIL-4 every action names the rail mod and a command it handles; the one exception is the Usage chord (usage plan A7b)", () => {
+test("AC-RAIL-4 every action names the rail mod and a command it handles; the two exceptions are the Usage chord (usage plan A7b) and the palette chord", () => {
   for (const [chord, action] of Object.entries(keys()["layout:slate-herdr"])) {
     if (chord === "cmd-shift-u") { assert.equal(action, "sh-usage.open"); continue; }
+    if (chord === "cmd-shift-p") { assert.equal(action, "mod.open:sh-palette"); continue; }
     assert.match(action, /^sh-rail\.(files|search|changes|git|vault|full|toggle)$/);
   }
 });
