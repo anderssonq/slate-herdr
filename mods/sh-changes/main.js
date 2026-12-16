@@ -16,7 +16,7 @@ import { io, watchRoot } from "./changes-io.js";
 import { readChanges, readPatch, readSignatures, sameBody } from "./changes-read.js";
 import { branchLabel, headerText, rowActions, viewState } from "./changes-model.js";
 import {
-  DIFF_KEY, LIST_W, isOneBar, isWide, readDiffPrefs, viewRows, colsOf, splitReason, viewReason, sameLayout, nextUnviewed, drawnRows, listChild, anchorIndex, titleRows,
+  DIFF_KEY, isOneBar, isWide, readDiffPrefs, viewRows, colsOf, splitReason, viewReason, sameLayout, nextUnviewed, drawnRows, listChild, anchorIndex, titleRows,
 } from "./changes-diff-model.js";
 import { closedContext, wholeOff } from "./changes-context.js";
 import { hunkPill } from "./changes-hunk.js";
@@ -29,6 +29,7 @@ import { WriteGate } from "./commit-gate.js";
 import { listView, viewedLabel } from "./changes-list-view.js";
 import { diffView } from "./changes-diff-view.js";
 import { wideView } from "./changes-wide-view.js";
+import { FileColumn } from "./changes-column.js";
 import { commitView } from "./changes-commit-view.js";
 import { clickRow, keyDown, toggleWhole } from "./changes-diff-ctl.js";
 import { joinCopies, leaveCopies, openRowMenu, readOpen, takeMenuRequest } from "./changes-menu-ctl.js";
@@ -89,6 +90,7 @@ export default class Module extends View {
     // The rows that had no signature when a press asked for one (a folder, a submodule): Viewed is off for them until the next read.
     this.noSig = new Set();
     this.width = null;
+    this.column = new FileColumn();
     this.drawn = null;
     // The signatures of the viewed rows, as read at the last read (changes-viewed.js).
     this.sigs = new Map();
@@ -287,7 +289,7 @@ export default class Module extends View {
   // What the diff shows now: the stored choices, the layout and the rows for the width the diff has (the module less the file column),
   // or the two sides of a picture, which has no rows: Split, Wrap and Whole file are off for it.
   diffLook() {
-    const { prefs, wide, width } = this.shape();
+    const { prefs, wide, column, width } = this.shape();
     const body = this.selected && this.body?.key === rowKey(this.selected) ? this.body : null;
     const picture = imageSides(this.selected).length ? { sides: body && this.pictures?.body === body ? this.pictures.sides : null, ...pictureLayout(width) } : null;
     const out = !picture && body?.hunks ? viewRows({ body, prefs, width }) : { mode: null, note: viewMode(prefs.mode, width).note, rows: null };
@@ -295,15 +297,17 @@ export default class Module extends View {
     const cols = prefs.wrap || !out.rows ? Infinity : Math.ceil(colsOf(out.rows, out.mode, width) * COLS_MARGIN);
     const picked = body && this.pick?.body === body ? this.pick.at : null;
     return {
-      prefs, wide, oneBar: isOneBar(wide, width), body, ...out, cols, picked, picture, splitReason: picture ? NO_LINES : splitReason(width, out.rows),
+      prefs, wide, column, oneBar: isOneBar(wide, width), body, ...out, cols, picked, picture, splitReason: picture ? NO_LINES : splitReason(width, out.rows),
       wrapReason: picture ? NO_LINES : null, wholeReason: picture ? NO_LINES : wholeOff(body),
     };
   }
 
-  // The stored choices, the layout and the width of the diff (the module less the file column); undefined until the width is known.
+  // The stored choices, the layout, the width of the file column (0: not drawn) and the one of the diff (the rest); undefined until the
+  // width is known.
   shape() {
     const prefs = readDiffPrefs(shared(DIFF_KEY)), wide = this.wide();
-    return { prefs, wide, width: this.width === null ? undefined : this.width - (wide && prefs.files ? LIST_W : 0) };
+    const column = wide && prefs.files ? this.column.width(this.width) : 0;
+    return { prefs, wide, column, width: this.width === null ? undefined : this.width - column };
   }
 
   // The rows of a body as they are drawn now.
@@ -538,9 +542,10 @@ export default class Module extends View {
       cancel: (c) => this.cancel(c), dismiss: (c) => this.dismiss(c), submit: (c) => this.submit(c),
     });
     const buttons = [viewedLabel(t, viewed), this.refreshButton(t)];
+    if (!look.column) this.column.drop();
     if (look.wide) {
       const bar = sectionHeader(t, { id: "lists", title: "Files", collapsible: false, buttons, dir: "mods/sh-changes" });
-      return [wideView(t, { bar, lists, commit, diff, files: look.prefs.files })];
+      return [wideView(t, { bar, lists, commit, diff, files: look.prefs.files, width: look.column, drag: this.column.handle(() => this.width) })];
     }
     const headers = {
       lists: { buttons, onToggle: (_e, c) => this.toggle("lists", false, c), onMax: (_e, c) => this.toggle("lists", true, c) },
