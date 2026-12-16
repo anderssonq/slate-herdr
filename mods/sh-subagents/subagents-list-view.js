@@ -15,20 +15,23 @@ export const ICONS = {
 const ROW_H = 66;
 const INDENT = 14;
 const ICON = 14;
+const SPIN_MS = 900; // one turn, as in the sidebar
 
-// The rows of sectionsOf (with `selected` set) as what is drawn; `tip` names the cache reads that the token count leaves out.
+// The rows of sectionsOf (with `selected` set) as what is drawn; `tip` names the cache reads that the token count leaves out, and `turns`
+// is a subagent that works now (a quiet one stays still).
 export function listRows(rows, details, now) {
   return rows.map((r) => {
     const tokens = tokensOf(details[r.id]);
-    return { ...rowView(r, details[r.id], now), tip: tokens ? tokensTip(tokens.cacheRead) : null };
+    return { ...rowView(r, details[r.id], now), turns: r.state === "working" && r.quiet !== true, tip: tokens ? tokensTip(tokens.cacheRead) : null };
   });
 }
 
 function row(t, v) {
   const second = [v.from, v.meta].filter(Boolean).join(" · ");
   const meta = div().truncate().text_size(TYPE.caption).text_color(t.muted).child(second);
+  const icon = svg(ICONS[v.shape]).size(ICON).flex_none().text_color(v.shape === "working" ? t.foreground : t.muted);
   const head = div().flex().items_center().gap(6)
-    .child(svg(ICONS[v.shape]).size(ICON).flex_none().text_color(v.shape === "working" ? t.foreground : t.muted))
+    .child(v.turns ? icon.spin(SPIN_MS) : icon)
     .child(div().flex_1().min_w(0).truncate().text_size(TYPE.ui).text_color(t.foreground).child(v.title))
     .child(div().flex_none().text_size(TYPE.caption).text_color(t.muted).child(v.time));
   return div().w_full().h(ROW_H).flex_none().flex().items_center().px(8)
