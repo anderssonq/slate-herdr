@@ -7,6 +7,12 @@ import { contextRaw, stateOf } from "./changes-context.js";
 
 export const WIDE_MIN = 700; // px of the module at which the expanded Changes shows the file column beside the diff
 export const LIST_W = 260;
+// The file column can be dragged: its least width, and what the diff keeps.
+const COLUMN_MIN = 180;
+const DIFF_MIN = 320;
+// The width drawn in a module of `width` px: the one the person chose, inside what there is. Anything damaged is the first width.
+export const columnWidth = (chosen, width) =>
+  Math.round(Math.max(COLUMN_MIN, Math.min(Number.isFinite(chosen) ? chosen : LIST_W, (Number.isFinite(width) ? width : Infinity) - DIFF_MIN)));
 export const DIFF_KEY = "slate-herdr.changes.diff";
 // The diff sits in an inset box: 12 px of margin and 1 px of border on each side.
 const INSET = 26;
@@ -108,8 +114,8 @@ export function viewRows({ body, prefs, width }) {
   return { mode, note, rows: rowsFor(stateOf(body), (m) => contextRaw(body, m, hunkRows()), mode, width, prefs.wrap) };
 }
 
-// Whether two looks (from the view: wide, oneBar, mode, note, cols, splitReason, rows) draw the same layout and the same cut of rows.
-export const sameLayout = (a, b) => ["wide", "oneBar", "mode", "note", "cols", "splitReason"].every((k) => a[k] === b[k]) && (a.rows === b.rows || (a.rows?.length === 0 && b.rows?.length === 0));
+// Whether two looks (from the view: wide, column, oneBar, mode, note, cols, splitReason, rows) draw the same layout and the same cut of rows.
+export const sameLayout = (a, b) => ["wide", "column", "oneBar", "mode", "note", "cols", "splitReason"].every((k) => a[k] === b[k]) && (a.rows === b.rows || (a.rows?.length === 0 && b.rows?.length === 0));
 
 const KEYS = new Map([["j", "next"], ["down", "next"], ["k", "prev"], ["up", "prev"], ["s", "mode"], ["w", "wrap"], ["v", "viewed"], ["f", "whole"]]);
 

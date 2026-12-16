@@ -98,7 +98,8 @@ switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `
 Drag a rail button to move it. The order is kept.
 
 **Full width** hides the work column, and the panel takes its place. The left sidebar stays. The next press gives the
-old width back. From 700 px, Changes puts the file lists in a 260 px column and the diff beside them.
+old width back. From 700 px, Changes puts the file lists in a 260 px column and the diff beside them. The line between them can be
+dragged (180 px at least, and 320 px stay for the diff), and a double click on it goes back to 260 px.
 
 **Hover.** A row or an icon button gets the `hover` fill, and an icon button has a tooltip. On a space or an agent
 the archive button appears. On the Usage pill a small card opens with the limits of each agent, and that is when

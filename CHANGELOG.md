@@ -10,6 +10,7 @@ Versions follow [SemVer](https://semver.org): a new feature raises the second nu
   that worktree in the four modules, and × follows the focused pane again. A dot marks the worktrees that changed since you last saw
   them. Review opens Git with what the branch adds to its base. The bar shows only in a repo with two or more worktrees.
   After an update, copy `mods/sh-side`, `sh-rail`, `sh-files`, `sh-search`, `sh-changes` and `sh-git`.
+- The file column of Changes in full width can be dragged to another width. It is kept, and a double click on the line goes back to 260 px.
 
 ### Fixed
 - Replace is off while the results of Search are of another worktree than the one shown, and the search runs again there.
