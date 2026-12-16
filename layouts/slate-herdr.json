@@ -265,7 +265,7 @@
                     "pane": {
                       "header": {
                         "content": {
-                          "mod": "sheet-pane"
+                          "mod": "sh-pane"
                         },
                         "height": 32
                       },

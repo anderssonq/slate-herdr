@@ -2,6 +2,18 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.2.0
+
+### Added
+- While an agent works, a soft light breathes on the top edge of its pane. It fades in when the agent starts and out when it stops.
+  It takes the place of the circle that turned in the header.
+- The header of a pane has a small button with the subagents that work in it, and one with the changed files of its folder. A press
+  opens Subagents or Changes on that pane. Each one shows only while there is something to see.
+  After an update, copy `mods/sh-pane` and `layouts/slate-herdr.json` too.
+
+### Fixed
+- The circle of a Working subagent turns, as in the sidebar. One with no activity for 10 minutes stays still.
+
 ## 1.1.0
 
 ### Added

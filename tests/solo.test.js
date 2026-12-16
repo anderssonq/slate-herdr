@@ -115,7 +115,8 @@ test("AC-MOD-1 script: a run for each of the six makes a home with that module, 
     assert.ok(r.stdout.includes(join(home, "run.sh")) || r.stdout.includes(home), `${m}: stdout does not print the home or run.sh`);
     const mods = readdirSync(join(home, "mods")).sort();
     // The extra mods are the sh-* blocks of the repo layout outside side-body (sh-rail, sh-tabs, sh-side, sh-usage, ...), not hard-coded.
-    const outside = (n) => (n.id === "side-body" ? [] : [...(typeof n.content?.mod === "string" ? [n.content.mod] : []), ...(n.children ?? []).flatMap(outside)]);
+    const outside = (n) => (n.id === "side-body" ? [] : [...(typeof n.content?.mod === "string" ? [n.content.mod] : []),
+      ...(typeof n.content?.pane?.header?.content?.mod === "string" ? [n.content.pane.header.content.mod] : []), ...(n.children ?? []).flatMap(outside)]);
     const want = [...new Set([`sh-${m}`, "sh-rail", "sh-tabs", ...outside(layout()).filter((x) => x.startsWith("sh-"))])].sort();
     assert.deepEqual(mods, want, `${m}: the home holds the wrong mods`);
     for (const name of mods) {

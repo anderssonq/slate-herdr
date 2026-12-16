@@ -87,6 +87,9 @@ an agent by its task, space, program or state ("needs you"), and every command. 
 a shape, not a color: a triangle, a check, a turning arc, a pause. Spaces can go in folders, and both spaces
 and agents can be archived without closing anything.
 
+**The pane tells you what goes on in it.** A soft light breathes on its top edge while the agent works. Two small buttons
+appear when there is something to see: the subagents at work and the changed files. A press opens them at the right.
+
 **Send to agent.** Files, Search, Git and Vault can paste a path or a reference into the prompt of your agent. It never presses Enter.
 
 **Full width.** `⇧⌘M` gives the module the whole work area. Changes then shows the diff in two columns.
@@ -236,8 +239,8 @@ work and mine:
 
 Also:
 
-- **[Herdr](https://herdr.dev)**, for an app that is open to all of this. The left sidebar, the tabs and the palette are
-  changed copies of its own.
+- **[Herdr](https://herdr.dev)**, for an app that is open to all of this. The left sidebar, the tabs, the header of a
+  terminal and the palette are changed copies of its own.
 - **[Herdsidian](https://github.com/anderssonq/herdsidian)**, the base of this layout. Much of the code of Files, Changes,
   Git, Vault and Usage started there.
 - **[Cursor](https://cursor.com)**, for the look, and **[Obsidian](https://obsidian.md)**, for the way I keep my notes.

@@ -7,7 +7,7 @@ import { RAIL_MS, followTarget, readSnapshot, noticeStep, countWorking, badgeTex
 import { toggleFull } from "./full.js";
 import { syncSheet, sheetOf, borderOf, GLASS_IDS } from "./glass.js";
 import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, railTarget } from "./rail-order.js";
-import { statusArgs, countOf, untrackedOf, UNTRACKED_LIMIT } from "./badge.js";
+import { changedCount, statusArgs } from "./badge.js";
 import { isDark } from "./tokens.js";
 
 const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Subagents"]];
@@ -164,11 +164,7 @@ export default class Rail extends View {
     const ticket = ++this.ticket;
     if (!cwd || this.isRemote()) return { count: 0, ticket };
     try {
-      if (this.normal.has(cwd)) return { count: countOf(await this.read(cwd, "normal")), ticket };
-      const all = await this.read(cwd, "all");
-      if (untrackedOf(all) <= UNTRACKED_LIMIT) return { count: countOf(all), ticket };
-      this.normal.add(cwd);
-      return { count: countOf(await this.read(cwd, "normal")), ticket };
+      return { count: await changedCount(cwd, this.normal, (mode) => this.read(cwd, mode)), ticket };
     } catch {
       return { count: 0, ticket };
     }

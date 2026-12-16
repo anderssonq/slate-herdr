@@ -1,8 +1,8 @@
-// Changes badge of the rail (plan 2.4). Pure: no herdr or gpui import.
+// The number of changed files, for the rail and the pane header (plan 2.4). Canonical copy: lib/badge.js. Pure: no herdr or gpui import.
 // The badge shows the number the Changes header shows (R27): every untracked file, renames detected.
 
 // Same limit as Changes (lib/changes.js): above it the read falls back to "normal".
-export const UNTRACKED_LIMIT = 5000;
+const UNTRACKED_LIMIT = 5000;
 
 // git status for the badge: read only, no index lock, no fsmonitor. `mode` is the --untracked-files value.
 export const statusArgs = (root, mode = "all") => ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", root, "status", "--porcelain=v1", "-z", `--untracked-files=${mode}`];
@@ -25,4 +25,14 @@ function entries(stdout) {
 export const countOf = (stdout) => entries(stdout).length;
 
 // Untracked entries of the output, to compare with UNTRACKED_LIMIT.
-export const untrackedOf = (stdout) => entries(stdout).filter((e) => e.startsWith("??")).length;
+const untrackedOf = (stdout) => entries(stdout).filter((e) => e.startsWith("??")).length;
+
+// Changed files of `cwd`. `read(mode)` gives the status output; `normal` keeps the folders with too many untracked files to list one by one.
+export async function changedCount(cwd, normal, read) {
+  if (!normal.has(cwd)) {
+    const all = await read("all");
+    if (untrackedOf(all) <= UNTRACKED_LIMIT) return countOf(all);
+    normal.add(cwd);
+  }
+  return countOf(await read("normal"));
+}

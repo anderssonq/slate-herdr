@@ -50,7 +50,8 @@ are pills, 24 or 28 px high.
    footer is 32 px: the machine, the Usage pill and Settings.
 2. **Work.** A 46 px tab row with tabs of 30 px. The active tab has the fill of the terminal card and joins it
    with no line between them. At the right end, a button shows or hides the side panel. Below, the terminal card:
-   a 32 px header (program, folder, branch, state) and the terminal, with a padding of [6, 18].
+   a 32 px header (program, folder, branch, state, a button for the
+   subagents at work and one for the changed files) and the terminal, with a padding of [6, 18].
 3. **Side panel.** One card, 340 px and an 8 px gutter. The module header is 44 px: the name, a short context,
    the module's buttons, Expand. Under it, sections with 28 px headers that fold and can be dragged to resize:
    - **Files**: Tree (26 px rows, file icons, M and U at the right) and Preview (an editor with line numbers).
@@ -106,7 +107,7 @@ the repo again at "yes", and does nothing when it changed. Pull is fast-forward 
 Deleted files go to the Trash. A save compares the file with what was loaded and never overwrites a newer one.
 "Send to agent" pastes a path in the prompt and does not press Enter.
 
-**Motion.** The working arc turns. Nothing else moves by itself.
+**Motion.** The working arc turns, and a light breathes on the top edge of a pane whose agent works. Nothing else moves by itself.
 
 ## Built from
 
@@ -129,7 +130,7 @@ root  row, window_blur, background and colors.background #00000000, terminal_opa
 └ rail         40  sh-rail
 ```
 
-`main` is the terminal block: header `sheet-pane` 32, `surface`, radius 8, gap 1, `lone` on, focus line 1 px in
+`main` is the terminal block: header `sh-pane` 32, `surface`, radius 8, gap 1, `lone` on, focus line 1 px in
 `accent`. `sidebar`, `work`, `side-panel` and `rail` have the glass color as a hex with alpha. The options are
 Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chrome` on those four and the root).
 
@@ -139,13 +140,14 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 |---|---|
 | `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders and Archived |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button |
+| `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
 | `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents` | One module each |
 | `sh-replace` | The review dialog of Replace: checks, writes, Undo |
 | `sh-palette` | The popup of "Search or run": spaces, agents and commands. No block of the layout holds it; `mod.open` shows it |
 | `sh-usage` | The footer (`part: "foot"`) and the Usage dialog (`role: "dialog"`) |
 
-It also uses the shipped `sheet-pane` (the terminal header) and `sheet-side` (the machines menu), and the
+It also uses the shipped `sheet-side` (the machines menu), the icons of the shipped `pane`, and the
 shipped dialogs, menus and notices.
 
 **How they talk.** A mod cannot import from another one, so each folder has its own copy of the files it shares
@@ -160,7 +162,7 @@ the rows, and the first copy does the work. The folded sections, the rail order 
 `updates`, `watchFolder`, `window`, `writeTextFile`.
 
 **Commands:** `layout.select`, `layout.show`, `layout.hide`, `layout.toggle`, `layout.resize`; `terminal.paste`,
-`terminal.pin`, `terminal.peek`; `pane.focus`; `space.new`, `space.close`, `space.rename`, `space.move`,
+`terminal.pin`, `terminal.peek`; `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`; `space.new`, `space.close`, `space.rename`, `space.move`,
 `space.select`; `tab.select`, `tab.close`, `tab.move`, `tab.rename`, `tab.next`, `tab.prev`; `window.close`,
 `window.minimize`, `window.maximize`; `mod.open`, `app.settings`.
 
@@ -183,7 +185,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   `terminal_opacity: 0`. A theme color name cannot carry alpha, so the glass is a hex in the layout, and the rail
   has to rewrite it when the appearance changes. Do it with a compare-and-swap, only when it differs.
 - **Read only what is on screen.** A module reads while it is the active child and the panel shows. Changes, Git,
-  Subagents and the rail also wait for `window()?.visible`: in a covered window they read nothing, so "Loading…"
+  Subagents, the rail and the pane header also wait for `window()?.visible`: in a covered window they read nothing, so "Loading…"
   behind another app is normal.
 - **`localStorage` belongs to one mod.** Vault keeps its folder there, so it also writes it to
   `shared("slate-herdr.vault")`, when it is chosen and at each start. Search reads `shared("herdsidian.vault")` first,
@@ -197,7 +199,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   wrapper, try the children of the process. A transcript repeats the same usage on each line of one message, so
   count it once for each message id.
 - **The files of Claude Code have no public format.** Say so in words when they cannot be read.
-- **Clones do not get updates.** After a Herdr update, compare `sh-side` and `sh-tabs` with the shipped mods, and
+- **Clones do not get updates.** After a Herdr update, compare `sh-side`, `sh-tabs` and `sh-pane` with the shipped mods, and
   `sh-palette` with `frame/palette`.
 - **`image()` draws only below the app home.** Changes copies pictures to the temporary folder and reaches them
   through one link, `slate-herdr-images`, in the app home.
@@ -208,7 +210,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 
 ## Done when
 
-- `herdr-app check` passes for the twelve `sh-*` mods, and `herdr-app status` has an empty `errors` list.
+- `herdr-app check` passes for the thirteen `sh-*` mods, and `herdr-app status` has an empty `errors` list.
 - The active tab and the terminal card look like one surface, and the desktop shows blurred behind the rest.
 - Each module key opens its module, hides it when pressed again, and switches from another one. The rail marks
   the right button, and the open module is the same after a restart.
