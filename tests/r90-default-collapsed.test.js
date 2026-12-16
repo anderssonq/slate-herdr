@@ -172,6 +172,9 @@ test("R90 Files: a stored record with Preview open stays open, and a stored clos
   const h = await filesTree();
   h.state.shared[FILE_KEY] = stored({ sizes: { tree: 240 } });
   await h.redraw();
+  assert.deepEqual(h.k.callsOf(filePanels(h)[1], "size_range")[0], HEADER_ONLY, "no file is open: folded, with nothing in it");
+  assert.deepEqual(h.state.shared[FILE_KEY], stored({ sizes: { tree: 240 } }), "the fold is not stored");
+  await h.click("a.js");
   assert.equal(h.k.groups(h.last)[0].arg, "files-stack-0");
   assert.deepEqual(h.k.callsOf(filePanels(h)[1], "size_range")[0], [84], "open");
   assert.deepEqual(h.state.shared[FILE_KEY], stored({ sizes: { tree: 240 } }), "the record is untouched");
@@ -381,6 +384,8 @@ test("R90 Vault: the first click on a note row opens the Note and shows that not
 test("R90 Vault: a stored record with the Note open stays open and is not rewritten", async () => {
   const record = stored({ sizes: { notes: 220 } });
   const m = await mountVault(record);
+  m.k.press(m.node("note-Alpha.md"), {}, m.cx); // with no note open it is folded: nothing in it
+  assert.ok(await m.settle((x) => x.shows("Alpha.md")));
   assert.equal(m.k.groups(m.tree)[0].arg, "vault-stack-0");
   const [, note] = m.panels();
   assert.deepEqual(call1(note, "size_range"), [84]);

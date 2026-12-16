@@ -108,13 +108,28 @@ export function ensureOpen(state, id) {
 }
 
 // The end of a drag: `sizes` is the on_resize array, one px per drawn panel in order. Each open panel keeps its px
-// (never under the minimum). A wrong-length or non-finite array changes nothing. No epoch change.
-export function applyResize(state, spec, sizes) {
+// (never under the minimum). A wrong-length or non-finite array changes nothing. No epoch change. `empty`: the ones foldEmpty drew folded.
+export function applyResize(state, spec, sizes, empty = []) {
   const drawn = shownIds(state, spec);
   if (!Array.isArray(sizes) || sizes.length !== drawn.length || !sizes.every(finite)) return state;
   const next = { ...state.sizes };
-  drawn.forEach((id, i) => { if (!state.collapsed.includes(id)) next[id] = Math.max(SECTION.min, sizes[i]); });
+  drawn.forEach((id, i) => { if (!state.collapsed.includes(id) && !empty.includes(id)) next[id] = Math.max(SECTION.min, sizes[i]); });
   return { ...state, sizes: next };
+}
+
+// A maximized section that is empty gives the others back. A press, a drag and "is it open" start from this state, the one that is drawn.
+export function endEmptyMax(state, empty) {
+  if (!empty.includes(state.max)) return state;
+  return { ...state, max: null, before: null, sizes: state.before?.sizes ?? state.sizes, collapsed: state.before?.collapsed ?? state.collapsed };
+}
+
+// The state to draw when the sections `empty` have nothing in them: folded to the header, whatever the record says. It is never stored, so
+// a section opens as the person left it when something comes. What is folded is part of `epoch`, so the sizes apply again.
+export function foldEmpty(state, empty) {
+  if (!empty.length) return state;
+  const from = endEmptyMax(state, empty), folded = empty.filter((id) => !from.collapsed.includes(id) && !from.hidden.includes(id));
+  const changed = folded.length > 0 || from.max !== state.max;
+  return { ...from, empty, collapsed: [...from.collapsed, ...folded], epoch: changed ? `${state.epoch}-${folded.join("-")}` : state.epoch };
 }
 
 // The drawn panels in spec order. Collapsed = the header only (28 to 28). The last open panel has no size: it takes the rest.

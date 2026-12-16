@@ -69,8 +69,9 @@ export const moduleHeader = (t, { name, context, buttons = [], full, inset, dir 
 // `dir` is the folder of the mod's icons (sectionStack passes it).
 export const sectionHeader = (t, { id, title, collapsed = false, collapsible = true, buttons = [], onToggle, onMax, dir = "lib/icons" } = {}) =>
   withChildren(
-    div().id(id).flex().items_center().h(SECTION.header).flex_none().w_full().pl(8).pr(4).gap(6).cursor_pointer()
-      .hover((s) => s.bg(t.raised))
+    div().id(id).flex().items_center().h(SECTION.header).flex_none().w_full().pl(8).pr(4).gap(6)
+      // Only a header that takes a press looks like it.
+      .when(collapsible || Boolean(onMax), (el) => el.cursor_pointer().hover((s) => s.bg(t.raised)))
       .on_click((e, cx) => {
         if ((e?.click_count ?? 1) >= 2) {
           // Click 1 of the double click already toggled the collapse: undo it, so `before` holds the state from before it.
@@ -90,7 +91,9 @@ export const sectionHeader = (t, { id, title, collapsed = false, collapsible = t
 export const sectionStack = (t, { module, state, spec, bodies = {}, headers = {}, onResize } = {}) => {
   const dir = `mods/sh-${module}`;
   const panels = panelsOf(state, spec).map((row) => {
-    const header = sectionHeader(t, { dir, ...headers[row.id], id: row.id, title: row.title, collapsed: row.collapsed });
+    // A section with nothing in it (foldEmpty) stays folded: its header takes no press, its buttons do.
+    const still = state.empty?.includes(row.id) ? { collapsible: false, onMax: undefined } : {};
+    const header = sectionHeader(t, { dir, ...headers[row.id], ...still, id: row.id, title: row.title, collapsed: row.collapsed });
     const head = div().flex().flex_col().size_full().min_h(0).child(header);
     const inner = row.collapsed || bodies[row.id] == null ? head : head.child(div().flex().flex_col().flex_1().min_h(0).child(bodies[row.id]));
     let panel = resizable_panel();

@@ -10,7 +10,7 @@ import { panelState } from "./panel.js";
 import { isDark } from "./tokens.js";
 import { card, moduleHeader, stateLine, sectionStack } from "./ui.js";
 import { fullProps } from "./full.js";
-import { readSections, sectionsKey, applyResize, toggleCollapsed, toggleMax } from "./sections.js";
+import { readSections, sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
 import { WORDS, oneLine, countWorking, readSnapshot, followTarget, targetKind } from "./subagents.js";
 import { SPEC, specWith, selectRow, sectionsOf, queueOf, delayOf, detailFor, afterRead, resultOf, signature } from "./subagents-model.js";
 import { deps, copyResult, openTranscript } from "./subagents-host.js";
@@ -18,6 +18,11 @@ import { listRows, listView } from "./subagents-list-view.js";
 import { stepsModel, stepsView } from "./subagents-steps-view.js";
 
 const KEY = sectionsKey("subagents");
+// The sections with nothing in them: no subagent of that kind, or none selected.
+const emptyOf = (rows, selected) => {
+  const { working, finished } = sectionsOf(rows);
+  return [!working.length && "working", !finished.length && "finished", !rows.some((r) => r.id === selected) && "steps"].filter(Boolean);
+};
 // A section is drawn open when it is neither collapsed nor hidden (the rule of panelsOf).
 const isOpen = (state, id) => !state.collapsed.includes(id) && !state.hidden.includes(id);
 
@@ -127,7 +132,7 @@ export default class Module extends View {
   // The read queue (SUB.1 (h)), one transcript at a time.
   async readSteps(snap, live) {
     const rows = new Map(snap.rows.map((r) => [r.id, r]));
-    const queue = queueOf({ rows: snap.rows, details: this.details, selected: this.selected, finishedOpen: isOpen(this.sections(), "finished") });
+    const queue = queueOf({ rows: snap.rows, details: this.details, selected: this.selected, finishedOpen: isOpen(endEmptyMax(this.sections(), emptyOf(snap.rows, this.selected)), "finished") });
     for (const id of queue) {
       const row = rows.get(id);
       const file = snap.provider.transcriptFile(snap.dir, id);
@@ -158,13 +163,14 @@ export default class Module extends View {
     return { snap: this.snap };
   }
 
-  model(now, sections) {
+  model(now, stored) {
     const { words, snap } = this.state();
-    if (words) return { words, context: "", sections };
+    if (words) return { words, context: "", sections: stored };
     const parts = sectionsOf(snap.rows);
     const marked = (list) => list.map((r) => ({ ...r, selected: r.id === this.selected }));
     const views = (list) => listRows(marked(list), this.details, now);
     const picked = snap.rows.find((r) => r.id === this.selected) ?? null;
+    const sections = foldEmpty(stored, emptyOf(snap.rows, this.selected));
     const folder = oneLine(String(snap.session.cwd ?? "").split("/").filter(Boolean).pop() ?? "");
     const version = oneLine(snap.session.version);
     return {
@@ -214,10 +220,15 @@ export default class Module extends View {
     cx.notify();
   }
 
+  // The record as it is drawn: without a maximize of a section that is empty.
+  drawn() {
+    return endEmptyMax(this.sections(), emptyOf(this.snap?.rows ?? [], this.selected));
+  }
+
   // A press on a section header collapses it, a double press maximizes it. Opening Finished starts a cycle that reads its rows.
   sectionHeader(id) {
     const press = (change) => (_e, cx) => {
-      const from = this.sections();
+      const from = this.drawn();
       const next = change(from, id, SPEC);
       if (!next) return;
       setShared(KEY, next);
@@ -241,7 +252,7 @@ export default class Module extends View {
     return sectionStack(t, {
       module: "subagents", state: m.sections, spec: m.spec, bodies,
       headers: { working: this.sectionHeader("working"), finished: this.sectionHeader("finished"), steps: this.sectionHeader("steps") },
-      onResize: (sizes) => setShared(KEY, applyResize(this.sections(), SPEC, sizes)),
+      onResize: (sizes) => setShared(KEY, applyResize(this.drawn(), SPEC, sizes, m.sections.empty)),
     });
   }
 

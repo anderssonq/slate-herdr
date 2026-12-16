@@ -16,7 +16,7 @@ import { backoffMs, mergeChanged, touches, underVault } from "./notes-io.js";
 import { extrasOf } from "./palette.js";
 import { MENU_KEY, pendingMenu } from "./menu.js";
 import { MenuPopup, openMenu } from "./menu-view.js";
-import { applyResize, ensureOpen, panelsOf, readSections, sectionsKey, toggleCollapsed, toggleHidden, toggleMax } from "./sections.js";
+import { applyResize, endEmptyMax, foldEmpty, ensureOpen, panelsOf, readSections, sectionsKey, toggleCollapsed, toggleHidden, toggleMax } from "./sections.js";
 import { checkNoteName, folderLabel } from "./note-prompt.js";
 import { movedState, removedState, safeRel } from "./note-actions.js";
 import {
@@ -605,27 +605,37 @@ export default class Vault extends View {
       link: (url, cx) => this.link(url, cx),
       props: (cx) => { setShared(PROPS_KEY, shared(PROPS_KEY) !== true); cx.notify(); },
       size: (width, cx) => { if (width !== this.width) { this.width = width; cx.notify(); } },
-      collapse: (id, cx) => this.storeSections(toggleCollapsed(this.sections(), id), cx),
-      maximize: (id, cx) => this.storeSections(toggleMax(this.sections(), id, SPEC), cx),
+      collapse: (id, cx) => this.storeSections(toggleCollapsed(this.drawn(), id), cx),
+      maximize: (id, cx) => this.storeSections(toggleMax(this.drawn(), id, SPEC), cx),
       resize: (sizes, cx) => {
-        const state = this.sections(), next = applyResize(state, SPEC, sizes);
+        const state = this.drawn(), next = applyResize(state, SPEC, sizes, this.emptySections());
         if (next !== state) this.storeSections(next, cx);
       },
     };
   }
 
+  // With no note open there is nothing to read and no links to draw.
+  emptySections() {
+    return this.note || this.editor ? [] : ["note", "graph"];
+  }
+
+  drawn() {
+    return endEmptyMax(this.sections(), this.emptySections());
+  }
+
   // The header buttons of one section: Sort in Notes, and Maximize (Restore while it is the maximized one) in every one.
   headersOf(t, sections, on) {
     return Object.fromEntries(SPEC.map(({ id }) => {
-      const full = sections.max === id;
+      const full = sections.max === id, empty = this.emptySections().includes(id);
       const buttons = [
         ...(id === "notes" ? [Button("vault-sort", t, { icon: `${ICONS}/sort.svg`, variant: "ghost", size: "md", tip: "Sort", onClick: on.sort })] : []),
         ...(id === "note" ? noteButtons(t, { editing: Boolean(this.editor), canEdit: Boolean(this.note), sendOff: this.sendOff() }, on) : []),
         Button(`max-${id}`, t, {
-          icon: `${ICONS}/${full ? "restore" : "maximize"}.svg`, variant: "ghost", size: "md", tip: full ? "Restore" : "Maximize", onClick: (_e, cx) => on.maximize(id, cx),
+          icon: `${ICONS}/${full ? "restore" : "maximize"}.svg`, variant: "ghost", size: "md", tip: full ? "Restore" : "Maximize",
+          disabled: empty ? "Open a note first" : null, onClick: (_e, cx) => on.maximize(id, cx),
         }),
       ];
-      return [id, { buttons, onToggle: (_e, cx) => on.collapse(id, cx), onMax: (_e, cx) => on.maximize(id, cx) }];
+      return [id, { buttons, onToggle: (_e, cx) => on.collapse(id, cx), onMax: empty ? undefined : (_e, cx) => on.maximize(id, cx) }];
     }));
   }
 
@@ -645,7 +655,8 @@ export default class Vault extends View {
     // Without a vault there is nothing to show. A listing that is loading or failed shows in the Notes view; the others stay.
     if (state.kind === "no-vault") return card(t, dark, header, stateView(t, state, on));
 
-    const sections = this.sections();
+    // The header of Note keeps its press: it counts for the note that opens later.
+    const empty = this.emptySections(), sections = { ...foldEmpty(this.sections(), empty), empty: empty.filter((id) => id !== "note") };
     const bodies = {
       notes: () => (state.kind === "ready"
         ? treeView(t, treeRows({ entries: this.entries, open: this.folders, selected: this.note }), on)

@@ -10,7 +10,7 @@ import { panelState } from "./panel.js";
 import { isDark, TYPE } from "./tokens.js";
 import { Button, card, moduleHeader, divider, stateLine, sectionStack } from "./ui.js";
 import { fullProps } from "./full.js";
-import { ensureOpen, readSections, sectionsKey, applyResize, toggleCollapsed, toggleMax } from "./sections.js";
+import { ensureOpen, readSections, sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
 import { sharedLock } from "./lock-shared.js";
 import { refsKey } from "./git-model.js";
 import { pickAgent } from "./context.js";
@@ -73,8 +73,7 @@ export default class Module extends View {
     this.handled = null;
     this.pending = null;
     this.worktrees = new WorktreeBar("mods/sh-git", cx);
-    this.cwd = null;
-    this.pin = null; // the picked worktree that `cwd` is
+    Object.assign(this, { cwd: null, pin: null }); // `pin`: the picked worktree that `cwd` is
     this.loading = false;
     this.narrow = false;
     // Counts the reads of each kind that started: an answer that is not the last one is dropped.
@@ -513,11 +512,12 @@ export default class Module extends View {
         item: (key, c) => this.item(key, c), menu: (key, e, c) => openCommitMenu(this, key, e, c),
         narrow: (is, c) => { if (is !== this.narrow) { this.narrow = is; c.notify(); } },
       });
+    const empty = this.empty = [!this.selectedCommit() && "detail", !read.snap.refs.length && this.refs.stashes?.length === 0 && "refs"].filter(Boolean);
     const refs = this.refsOpen() ? refsSection(this, t, dark, read.snap, (key, e, c) => openRefMenu(this, key, e, c)) : null;
     const stack = sectionStack(t, {
-      module: "git", state: this.sections(), spec: SPEC, bodies: { history: list, detail: this.detailCard(t, dark, read), refs },
+      module: "git", state: foldEmpty(this.sections(), empty), spec: SPEC, bodies: { history: list, detail: this.detailCard(t, dark, read), refs },
       headers: { history: this.sectionHeader("history"), detail: this.sectionHeader("detail"), refs: this.sectionHeader("refs") },
-      onResize: (sizes) => setShared(sectionsKey("git"), applyResize(this.sections(), SPEC, sizes)),
+      onResize: (sizes) => setShared(sectionsKey("git"), applyResize(endEmptyMax(this.sections(), empty), SPEC, sizes, empty)),
     });
     const below = this.branches.open ? branchList(this, t, dark, read.snap) : this.notice(t, dark, read.snap);
     return [header, this.worktrees.render(t, focused()?.cwd ?? null), pills, pr && prLine(t, pr, openPage), below, divider(t), stack];
@@ -531,7 +531,7 @@ export default class Module extends View {
   }
 
   refsOpen() {
-    const { collapsed, hidden } = this.sections();
+    const { collapsed, hidden } = endEmptyMax(this.sections(), this.empty ?? []);
     return !collapsed.includes("refs") && !hidden.includes("refs");
   }
 
@@ -552,7 +552,7 @@ export default class Module extends View {
   // A press on a section header collapses it, a double press maximizes it.
   sectionHeader(id) {
     const press = (change) => (_e, cx) => {
-      const next = change(this.sections(), id, SPEC);
+      const next = change(endEmptyMax(this.sections(), this.empty ?? []), id, SPEC);
       if (next) this.store(next, cx);
     };
     return { onToggle: press(toggleCollapsed), onMax: press(toggleMax) };

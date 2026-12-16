@@ -138,6 +138,8 @@ test("AC-B5-VLT-1 (R58a) while Notes or Graph is maximized and the Note is cover
   for (const id of ["notes", "graph"]) {
     const m = await boot(id === "graph" ? { hidden: [] } : undefined);
     m.draw();
+    m.k.press(m.node("note-Alpha.md"), {}, m.cx); // with no note open Graph has nothing to maximize
+    assert.ok(await m.settle((x) => x.view.note === "Alpha.md"));
     m.k.press(m.node(`max-${id}`), {}, m.cx);
     m.draw();
     assert.equal(m.record().max, id, `${id} is maximized`);
