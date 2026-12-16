@@ -105,7 +105,8 @@ dragged (180 px at least, and 320 px stay for the diff), and a double click on i
 the archive button appears. On the Usage pill a small card opens with the limits of each agent, and that is when
 they are read.
 
-**Presses.** A section header folds, and a double press makes it the only one open. A search result opens in the
+**Presses.** A section header folds, and a double press makes it the only one open. A section with nothing in it stays folded to its
+header until something comes; then it is as the person left it. A search result opens in the
 module that owns it, at the line. A commit shows its files, and a file its diff. A wikilink opens the note. A
 right-click opens a menu in the trees, the lists, the history and the results.
 

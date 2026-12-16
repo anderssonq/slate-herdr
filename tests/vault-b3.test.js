@@ -298,6 +298,8 @@ test("AC-B3-VLT-9 the Vault with a stored B2 record that still holds context dra
   const { k } = await boot();
   k.state.shared[KEY] = OLD;
   const m = await mount(k);
+  k.press(m.node("note-Alpha.md"), {}, m.cx); // with no note open the Note is folded, which is part of the group id
+  assert.ok(await m.settle((x) => x.view.note === "Alpha.md"));
   assert.deepEqual(m.order(), ["notes", "note", "graph"]);
   assert.equal(m.node("context"), null);
   assert.equal(m.group().arg, "vault-stack-4", "the stored epoch is kept");

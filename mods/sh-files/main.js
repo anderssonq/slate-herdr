@@ -19,7 +19,7 @@ import { WorktreeBar } from "./worktree-bar.js";
 import { fullProps } from "./full.js";
 import { MENU_KEY, pendingMenu } from "./menu.js";
 import { MenuPopup, openMenu } from "./menu-view.js";
-import { applyResize, ensureOpen, readSections, sectionsKey, toggleCollapsed, toggleMax } from "./sections.js";
+import { applyResize, endEmptyMax, foldEmpty, ensureOpen, readSections, sectionsKey, toggleCollapsed, toggleMax } from "./sections.js";
 import {
   emptyTree, toggleFolder, collapseAll, selectFile, revealPath, filesState, previewModel, copyPathText, folderName,
   sendPlan, openRequest, requestOutside, nextPlace, syntaxOf, previewMenu, hitRange, movedPath, editGuard, saveFile, leavePlan,
@@ -779,9 +779,11 @@ export default class Module extends View {
     const tree = treeArea(t, rows, treeHandlers(this), { empty, note: this.limited ? "File list limited to 500 entries per folder and 5000 in total" : null });
     const titles = { tree: treeTitle(), preview: doc?.name ?? "Preview" };
     const spec = SPEC.map((s) => ({ ...s, title: titles[s.id] }));
+    // With no file open there is nothing to preview.
+    const still = doc ? [] : ["preview"], drawn = () => endEmptyMax(this.sections(), still);
     const on = (id) => ({
-      onToggle: () => this.writeSections(toggleCollapsed(this.sections(), id)),
-      onMax: () => this.writeSections(toggleMax(this.sections(), id, SPEC)),
+      onToggle: () => this.writeSections(toggleCollapsed(drawn(), id)),
+      onMax: () => this.writeSections(toggleMax(drawn(), id, SPEC)),
     });
     const buttons = doc ? [previewCaption(t, doc.edited), ...previewButtons(t, {
       onCopy: (_e, cx) => this.copy(cx),
@@ -795,11 +797,11 @@ export default class Module extends View {
     })] : [];
     return sectionStack(t, {
       module: "files",
-      state: this.sections(),
+      state: foldEmpty(this.sections(), still),
       spec,
       bodies: { tree, preview: this.previewSection(t, dark) },
       headers: { tree: { ...on("tree"), buttons: treeButtons(t, { newReason: this.context.remote ? MAC_ONLY : null, onNew: (_e, cx) => this.startNaming(cx), onCollapse: (_e, cx) => this.collapse(cx) }) }, preview: { ...on("preview"), buttons } },
-      onResize: (sizes) => this.writeSections(applyResize(this.sections(), SPEC, sizes)),
+      onResize: (sizes) => this.writeSections(applyResize(drawn(), SPEC, sizes, still)),
     });
   }
 

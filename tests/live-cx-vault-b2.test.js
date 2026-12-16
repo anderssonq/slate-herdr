@@ -147,6 +147,7 @@ const noStale = (m) => {
 test("AC-B2-VLT-2 R26 sections: collapse, Maximize (icon and double click) and a divider drag run with a cx that dies and store the record", async () => {
   const m = await boot();
   m.k.state.shared[KEY] = OPEN;
+  await m.open("Alpha.md"); // with no note open the Note is folded and its Maximize is off
   m.press("notes");
   assert.deepEqual(m.record().collapsed, ["notes"]);
   m.draw();

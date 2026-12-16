@@ -82,6 +82,12 @@ async function mount(k, wait = (w) => w.includes("Alpha")) {
   return m;
 }
 
+// With no note open the Note and the Graph are folded to their headers (nothing in them): the tests of open sections open one first.
+async function openNote(m, path = "Alpha.md") {
+  m.k.press(m.node(`note-${path}`), {}, m.cx);
+  assert.ok(await m.settle((x) => x.view.note === path), "the note opens");
+}
+
 const sections = () => load("lib/sections.js");
 const defaults = async () => (await sections()).readSections(undefined, SPEC);
 const sizeOf = (k, panel) => k.callsOf(panel, "size");
@@ -119,6 +125,7 @@ test("AC-B2-VLT-1 with Graph on, the three views are drawn in the order Notes, N
   const { readSections } = await sections();
   k.state.shared[KEY] = { ...readSections(undefined, SPEC), hidden: [] };
   const m = await mount(k);
+  await openNote(m);
   assert.deepEqual(m.order(), ["notes", "note", "graph"]);
   assert.ok(m.node("vault-graph"), "the Graph body is drawn");
 });
@@ -127,6 +134,7 @@ test("AC-B2-VLT-1 the default sizes: Notes 220, the Note takes the rest; every p
   const { k } = await boot();
   k.state.shared[KEY] = await defaults(); // R90: the Note starts collapsed with no record; this test starts from the open default (old effective state)
   const m = await mount(k);
+  await openNote(m);
   const [notes, note] = m.panels();
   assert.deepEqual(sizeOf(k, notes), [[220]]);
   assert.deepEqual(sizeOf(k, note), [], "the last open panel has no size: it takes the rest");
@@ -138,6 +146,7 @@ test("AC-B2-VLT-1 stored sizes come back as the initial sizes of the panels", as
   const { readSections } = await sections();
   k.state.shared[KEY] = { ...readSections(undefined, SPEC), sizes: { notes: 300, note: 180, graph: 200 } };
   const m = await mount(k);
+  await openNote(m);
   assert.deepEqual(sizeOf(k, m.panels()[0]), [[300]]);
 });
 
@@ -147,6 +156,7 @@ test("AC-B2-VLT-1 (AC-B2-UI-5) a divider drag stores the sizes of the drawn pane
   assert.equal(m.record(), undefined, "render alone writes nothing");
   k.state.shared[KEY] = await defaults(); // R90: the Note starts collapsed; the drag below needs both panels open, so the open default is seeded after the no-write check
   m.draw();
+  await openNote(m);
   k.dragEnd(m.group(), [240, 400], m.cx);
   const { applyResize } = await sections();
   assert.deepEqual(m.record(), applyResize(await defaults(), SPEC, [240, 400]));
@@ -160,6 +170,7 @@ test("AC-B2-VLT-1 a drag with a wrong-length array changes nothing; the sizes ne
   const { k } = await boot();
   k.state.shared[KEY] = await defaults(); // R90: seed the open default
   const m = await mount(k);
+  await openNote(m);
   k.dragEnd(m.group(), [240], m.cx);
   assert.ok(m.record() === undefined || JSON.stringify(m.record()) === JSON.stringify(await defaults()), "unchanged");
   k.dragEnd(m.group(), [10, 20], m.cx);
@@ -181,6 +192,7 @@ test("AC-B2-VLT-2 a click on a section header collapses it to its 28 px header (
   const { k } = await boot();
   k.state.shared[KEY] = await defaults(); // R90: seed the open default
   const m = await mount(k);
+  await openNote(m, "Beta.md"); // not Alpha: its title would be read as the row of the tree
   assert.ok(m.node("vault-tree"), "the tree is drawn");
   assert.ok(k.has(headerOf(m, "notes"), "h", 28), "the header is 28 px");
   k.press(headerOf(m, "notes"), {}, m.cx);
@@ -207,6 +219,7 @@ test("AC-B2-VLT-2 every one of the three views collapses and opens by its header
   const { readSections, toggleCollapsed } = await sections();
   k.state.shared[KEY] = { ...readSections(undefined, SPEC), hidden: [] };
   const m = await mount(k);
+  await openNote(m);
   let expected = k.state.shared[KEY];
   for (const id of IDS) {
     k.press(headerOf(m, id), {}, m.cx);
@@ -223,6 +236,7 @@ test("AC-B2-VLT-3 the Maximize icon on a header: that view takes all the height,
   const { k } = await boot();
   k.state.shared[KEY] = await defaults(); // R90: seed the open default
   const m = await mount(k);
+  await openNote(m);
   const { toggleMax } = await sections();
   const d = await defaults();
   const c = m.cx;
@@ -248,6 +262,7 @@ test("AC-B2-VLT-3 a double click on a header (click_count 2) maximizes the same 
   const { k } = await boot();
   k.state.shared[KEY] = await defaults(); // R90: seed the open default
   const m = await mount(k);
+  await openNote(m);
   const { toggleMax, toggleCollapsed } = await sections();
   const d = await defaults();
   k.press(headerOf(m, "note"), { click_count: 2 }, m.cx);
