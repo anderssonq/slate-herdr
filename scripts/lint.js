@@ -144,7 +144,7 @@ const ALLOWED_HEX = {
   "mods/sh-side/spaces.js": ["#1b8a7e", "#c8653a", "#3f74d9", "#7461e0", "#2f8f55", "#c24f84", "#1b1b1b", "#ffffff"],
 };
 // The lib files that talk to Herdr or gpui (L14 lets them import the host); every other lib file stays pure.
-const HOST_LIB = ["ui.js", "io.js", "vault-io.js", "note-fs.js", "menu-view.js", "full.js"];
+const HOST_LIB = ["ui.js", "io.js", "vault-io.js", "note-fs.js", "menu-view.js", "full.js", "worktree-bar.js"];
 const pure = (r) => {
   const name = base(r);
   if (r.startsWith("lib/")) return !HOST_LIB.includes(name);

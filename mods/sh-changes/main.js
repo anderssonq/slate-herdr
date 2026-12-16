@@ -33,6 +33,8 @@ import { commitView } from "./changes-commit-view.js";
 import { clickRow, keyDown, toggleWhole } from "./changes-diff-ctl.js";
 import { joinCopies, leaveCopies, openRowMenu, readOpen, takeMenuRequest } from "./changes-menu-ctl.js";
 import { MenuPopup } from "./menu-view.js";
+import { ofPick } from "./worktrees.js";
+import { WorktreeBar, placeNow } from "./worktree-bar.js";
 import { NO_LINES, imageSides, pictureLayout } from "./changes-image-model.js";
 import { readSides } from "./changes-image-io.js";
 
@@ -58,7 +60,9 @@ export default class Module extends View {
     this.draft = new DraftKeeper(() => shared(DRAFT_KEY), (record) => setShared(DRAFT_KEY, record));
     this.input.on("change", (_e, c) => this.typed(c));
     this.input.on("submit", (e, c) => { if (e?.secondary) this.submit(c); });
+    this.worktrees = new WorktreeBar("mods/sh-changes", cx);
     this.cwd = null;
+    this.pin = null; // the picked worktree that `cwd` is
     this.read = null;
     this.loading = false;
     // Counts the reads and the patch reads started: an answer that is not the last one is dropped.
@@ -127,14 +131,14 @@ export default class Module extends View {
     return this.read?.state === "ready" ? [...this.read.staged, ...this.read.notStaged] : [];
   }
 
-  // Reads the repo of the focused folder; later reads keep the old rows until the new ones land.
+  // Reads the repo of the folder shown; later reads keep the old rows until the new ones land.
   async refresh(cx) {
-    const cwd = this.cwd;
+    const { cwd, pin } = this;
     if (!cwd || this.remote()) return;
     const ticket = ++this.readTicket;
     this.loading = true;
-    const read = await readChanges(io, { cwd, on: null });
-    if (ticket !== this.readTicket || cwd !== this.cwd) return;
+    const read = ofPick(await readChanges(io, { cwd, on: null }), pin);
+    if (ticket !== this.readTicket || cwd !== this.cwd || pin !== this.pin) return;
     this.loading = false;
     this.read = read;
     if (read.state === "ready") {
@@ -435,10 +439,12 @@ export default class Module extends View {
     if (this.read?.state === "ready" && !this.gate.card && !this.commitReason()) this.commit(cx);
   }
 
-  // The yes: the gate checks the folder focused now, not the one the card was made in (AC-MOD-6).
+  // The yes: the gate checks the folder to show now, not the one the card was made in (AC-MOD-6).
   confirm(cx) {
     const card = this.gate.card;
-    const where = { cwd: focused()?.cwd ?? this.cwd, on: null };
+    const { cwd, pin } = placeNow(), where = { cwd: cwd ?? this.cwd, on: null };
+    // The pick moved and this card is not drawn again yet: it was asked for another place.
+    if (pin !== this.pin) { this.cancel(cx); return; }
     cx.spawn(async (cx) => {
       const pending = this.gate.confirm(where, null);
       cx.notify();
@@ -567,9 +573,11 @@ export default class Module extends View {
       this.repoRoot = null;
       return this.frame(t, dark, this.header(t, ""), stateLine(t, "Works on this Mac only"));
     }
-    const cwd = focused()?.cwd ?? null;
-    if (cwd !== this.cwd) {
-      this.cwd = cwd;
+    const { cwd, pin } = placeNow();
+    if (cwd !== this.cwd || pin !== this.pin) {
+      // A card belongs to the worktree it was opened in.
+      if (pin !== this.pin) this.gate.cancel();
+      Object.assign(this, { cwd, pin });
       this.read = null;
       this.selected = null;
       this.body = null;
@@ -578,6 +586,7 @@ export default class Module extends View {
     }
     readOpen(this, cx);
     if (this.read?.state === "ready") takeMenuRequest(this, cx);
+    const worktrees = this.worktrees.render(t, focused()?.cwd ?? null);
     const state = viewState({ folder: this.cwd, read: this.read, loading: this.loading });
     if (state.kind !== "ready") {
       const line = state.kind === "error"
@@ -587,9 +596,9 @@ export default class Module extends View {
         : stateLine(t, state.text);
       // Refresh stays in every state: the same Files header bar as the ready view, without the chevron toggle.
       const bar = sectionHeader(t, { id: "lists", title: "Files", collapsible: false, buttons: [this.refreshButton(t)], dir: "mods/sh-changes" });
-      return this.frame(t, dark, this.header(t, ""), bar, line);
+      return this.frame(t, dark, this.header(t, ""), worktrees, bar, line);
     }
     const context = headerText(this.read.count, branchLabel(this.read.branch));
-    return this.frame(t, dark, this.header(t, context), ...this.ready(t, dark));
+    return this.frame(t, dark, this.header(t, context), worktrees, ...this.ready(t, dark));
   }
 }

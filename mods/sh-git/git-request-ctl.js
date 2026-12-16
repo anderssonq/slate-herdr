@@ -5,6 +5,7 @@ import { shared } from "herdr";
 import { OPEN_KEY } from "./git-menu-ctl.js";
 import { openRequest } from "./git-view-model.js";
 import { askFileHistory } from "./git-history-ctl.js";
+import { compareHead } from "./git-compare-ctl.js";
 
 const PENDING_MS = 60000;
 
@@ -35,6 +36,8 @@ export function readRequest(view, cx) {
   if (!canAnswer(view)) return;
   const request = view.pending;
   dropRequest(view);
-  if (request.commit) view.showCommit(request.commit, cx);
+  if (request.review) {
+    if (view.read.root === request.review) compareHead(view, cx);
+  } else if (request.commit) view.showCommit(request.commit, cx);
   else askFileHistory(view, request.historyOf, cx);
 }

@@ -87,6 +87,12 @@ pace. Under it, the week as a line against the even pace.
 A subagent of the focused pane adds one to the badge of its rail button while it works. When it finishes, a
 notice says `<type> finished`, and a press on the notice opens the module.
 
+**Worktrees.** In a repo with two or more git worktrees, Files, Search, Changes and Git have a 28 px bar under the header: the branch
+shown, its folder or "following the pane", and how many others changed. A press opens the list: the branch, the agent inside, the files,
++N −N, the commits over the base and a Review button. A pick holds for the four modules and for every pane of the repo, until × or the end
+of the run. It never changes by itself, because these modules write. The Changes button of the rail has a 6 px dot when another worktree
+changed since it was last shown.
+
 **Rail and keys.** A press on a module shows it. On the open module it hides the panel, and on another one it
 switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `⇧⌘O` Vault, `⇧⌘M` full width, `⇧⌘U` Usage, `⇧⌘P` Search or run.
 Drag a rail button to move it. The order is kept.
@@ -138,7 +144,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 
 | Mod | What it is |
 |---|---|
-| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders and Archived |
+| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived and the reader of the worktrees |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |

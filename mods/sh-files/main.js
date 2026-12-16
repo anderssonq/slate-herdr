@@ -14,6 +14,8 @@ import { locate, capEntries, ancestors, languageOf } from "./files-tree.js";
 import { relevant, DEBOUNCE_MS } from "./changes.js";
 import { panelState } from "./panel.js";
 import { pickAgent } from "./context.js";
+import { PIN_KEY, placeOf, readPin } from "./worktrees.js";
+import { WorktreeBar } from "./worktree-bar.js";
 import { fullProps } from "./full.js";
 import { MENU_KEY, pendingMenu } from "./menu.js";
 import { MenuPopup, openMenu } from "./menu-view.js";
@@ -48,6 +50,7 @@ export default class Module extends View {
     // A popup copy of this mod (a right-click menu) draws the menu only: nothing is read, watched or timed.
     this.popup = Boolean(props()?.menu);
     if (this.popup) return;
+    this.worktrees = new WorktreeBar("mods/sh-files", cx);
     this.context = null;
     this.tree = emptyTree();
     this.entries = new Map();
@@ -125,10 +128,11 @@ export default class Module extends View {
     if (this.shown()) this.refresh(cx);
   }
 
-  // The folder located from the focus; a remote space is not read (R22).
+  // The folder located from the focus, or the picked worktree of its repo; a remote space is not read (R22).
   place() {
-    const place = locate({ space: spaces().find((s) => s.active), focus: focused(), panes: panes() });
-    return { ...place, remote: place.on != null, key: JSON.stringify([place.cwd ?? null, place.on ?? null]) };
+    const raw = shared(PIN_KEY), located = locate({ space: spaces().find((s) => s.active), focus: focused(), panes: panes() });
+    const place = placeOf(located, raw);
+    return { ...place, focus: located.cwd, asked: readPin(raw)?.path ?? null, remote: place.on != null, key: JSON.stringify([place.cwd ?? null, place.on ?? null]) };
   }
 
   // The place shown follows the focus, but a click inside a mod does not move it (AC-B2-FILES-1). Unsaved edits cannot veto a
@@ -731,7 +735,7 @@ export default class Module extends View {
     const remote = Boolean(this.context.remote);
     const shows = filesState({ folder: cwd, remote, loading: this.loading, error: this.error, rowCount: this.entries.get("")?.length ?? 0 });
     const header = filesHeader(t, { folder: folderName(cwd), full: fullProps() });
-    const cards = this.cards(t, dark);
+    const cards = [this.context.remote ? null : this.worktrees.render(t, place.focus, this.context.cwd ?? null), ...this.cards(t, dark)];
     if (shows.kind !== "ready" && shows.kind !== "empty") return card(t, dark, header, ...cards, stateView(t, shows, (_e, cx2) => { this.error = null; this.refresh(cx2); cx2.notify(); }));
     return card(t, dark, header, ...cards, this.stack(t, dark, rows, shows.kind === "empty"));
   }

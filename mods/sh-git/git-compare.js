@@ -3,7 +3,7 @@
 // Pure: no herdr, gpui-kit or gpui-base import, so Node tests import it. Every read carries QUIET and takes full hashes only: a builder
 // gives null for anything else, so nothing that looks like a flag or a path reaches git. A parser gives null for what it does not know.
 import { QUIET } from "./changes.js";
-import { isHash } from "./git-refs.js";
+import { isHash } from "./git-hash.js";
 
 const onHashes = (root, hashes, ...args) => (hashes.every(isHash) ? [...QUIET, "-C", root, ...args] : null);
 
@@ -40,7 +40,7 @@ export function orderPair(a, b, { aInB, bInA }) {
   return swap ? { from: b.hash, to: a.hash, separate } : { from: a.hash, to: b.hash, separate };
 }
 
-const BASES = ["refs/heads/main", "refs/remotes/origin/main", "refs/heads/master", "refs/remotes/origin/master"];
+export const BASES = ["refs/heads/main", "refs/remotes/origin/main", "refs/heads/master", "refs/remotes/origin/master"];
 
 // What a branch is compared with: the branch origin/HEAD points to (`head`), else main, else master. -> { name, full, sha } | null
 export function baseOf({ refs, head } = {}) {

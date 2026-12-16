@@ -14,6 +14,8 @@ import { ensureOpen, readSections, sectionsKey, applyResize, toggleCollapsed, to
 import { sharedLock } from "./lock-shared.js";
 import { refsKey } from "./git-model.js";
 import { pickAgent } from "./context.js";
+import { ofPick } from "./worktrees.js";
+import { WorktreeBar, placeNow } from "./worktree-bar.js";
 import { GitGate } from "./git-gate.js";
 import { io, sendToAgent } from "./git-io.js";
 import { watchRoot } from "./watch.js";
@@ -70,7 +72,9 @@ export default class Module extends View {
     this.memory = {};
     this.handled = null;
     this.pending = null;
+    this.worktrees = new WorktreeBar("mods/sh-git", cx);
     this.cwd = null;
+    this.pin = null; // the picked worktree that `cwd` is
     this.loading = false;
     this.narrow = false;
     // Counts the reads of each kind that started: an answer that is not the last one is dropped.
@@ -146,14 +150,14 @@ export default class Module extends View {
     return this.compare?.commit ?? this.stash ?? this.commitOf(this.selected);
   }
 
-  // Reads the repo of the focused folder. Later reads keep the rows (and the pages loaded by Load more) until the new ones land.
+  // Reads the repo of the folder shown. Later reads keep the rows (and the pages loaded by Load more) until the new ones land.
   async refresh(cx) {
-    const cwd = this.cwd;
+    const { cwd, pin } = this;
     if (!cwd || this.remote()) return;
     const ticket = ++this.readTicket;
     this.loading = true;
-    const read = await readGit(io, { cwd, on: null });
-    if (ticket !== this.readTicket || cwd !== this.cwd) return;
+    const read = ofPick(await readGit(io, { cwd, on: null }), pin);
+    if (ticket !== this.readTicket || cwd !== this.cwd || pin !== this.pin) return;
     this.loading = false;
     noteRequest(this);
     try {
@@ -416,12 +420,14 @@ export default class Module extends View {
     return { branch: this.branchInput, "branch-at": this.branchInput, "tag-at": this.tagInput, stash: this.stashInput }[open?.action] ?? null;
   }
 
-  // The yes: the gate checks the folder focused now, not the one the card was made in (AC-MOD-6).
+  // The yes: the gate checks the folder to show now, not the one the card was made in (AC-MOD-6).
   confirm(cx) {
     const open = this.gate.card;
     if (!open || this.remote()) return;
     const input = this.inputOf(open)?.value() ?? "";
-    const where = { cwd: focused()?.cwd ?? this.cwd, on: null };
+    const { cwd, pin } = placeNow(), where = { cwd: cwd ?? this.cwd, on: null };
+    // The pick moved and this card is not drawn again yet: it was asked for another place.
+    if (pin !== this.pin) { this.cancel(cx); return; }
     cx.spawn(async (cx) => {
       const pending = this.gate.confirm(where, input);
       cx.notify();
@@ -514,7 +520,7 @@ export default class Module extends View {
       onResize: (sizes) => setShared(sectionsKey("git"), applyResize(this.sections(), SPEC, sizes)),
     });
     const below = this.branches.open ? branchList(this, t, dark, read.snap) : this.notice(t, dark, read.snap);
-    return [header, pills, pr && prLine(t, pr, openPage), below, divider(t), stack];
+    return [header, this.worktrees.render(t, focused()?.cwd ?? null), pills, pr && prLine(t, pr, openPage), below, divider(t), stack];
   }
 
   // ---- sections: the history, the detail and Refs are the panels of the shared stack (AC-B2-GIT-2) ----
@@ -566,9 +572,11 @@ export default class Module extends View {
       this.unfollow();
       return frame(this.header(t, null), stateLine(t, "Works on this Mac only"));
     }
-    const cwd = focused()?.cwd ?? null;
-    if (cwd !== this.cwd) {
-      this.cwd = cwd;
+    const { cwd, pin } = placeNow();
+    if (cwd !== this.cwd || pin !== this.pin) {
+      // A card belongs to the worktree it was opened in.
+      if (pin !== this.pin) this.gate.cancel();
+      Object.assign(this, { cwd, pin });
       dropRequest(this);
       this.forget();
       this.unfollow();
@@ -584,7 +592,7 @@ export default class Module extends View {
           .child(div().text_size(TYPE.ui).text_color(t.muted).child(state.text))
           .child(Button("git-retry", t, { label: state.action, variant: "outline", size: "md", onClick: (_e, c) => c.spawn((k) => this.refresh(k)) }))
         : stateLine(t, state.text);
-      return frame(this.header(t, null), line);
+      return frame(this.header(t, null), this.worktrees.render(t, focused()?.cwd ?? null), line);
     }
     takeMenuRequest(this, cx);
     return frame(...this.ready(t, dark, this.read));

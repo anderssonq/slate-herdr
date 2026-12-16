@@ -92,6 +92,9 @@ appear when there is something to see: the subagents at work and the changed fil
 
 **Send to agent.** Files, Search, Git and Vault can paste a path or a reference into the prompt of your agent. It never presses Enter.
 
+**Worktrees.** When an agent works in another git worktree, a bar in Files, Search, Changes and Git lets you pick that worktree and
+review it from where you are. Nothing switches by itself: a dot tells you that another one changed.
+
 **Full width.** `⇧⌘M` gives the module the whole work area. Changes then shows the diff in two columns.
 
 **Glass, dark and light.** The desktop shows blurred behind the sidebars, while terminals and modules stay
