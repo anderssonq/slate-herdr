@@ -9,6 +9,7 @@ import { syncSheet, sheetOf, borderOf, GLASS_IDS } from "./glass.js";
 import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, railTarget } from "./rail-order.js";
 import { changedCount, statusArgs } from "./badge.js";
 import { isDark } from "./tokens.js";
+import { PIN_KEY, WORKTREES_KEY, changedElsewhere, listFor, placeOf, rootOf } from "./worktrees.js";
 
 const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Subagents"]];
 const POLL_MS = 10000;
@@ -275,6 +276,11 @@ export default class Rail extends View {
     setShared(RAIL_ORDER_KEY, moveRail(storedOrder(shared(RAIL_ORDER_KEY), state.modules), d.id, to));
   }
 
+  // Another worktree of the repo changed since it was last shown.
+  activity(t) {
+    return div().id("rail-worktrees").absolute().bottom(1).right(1).size(6).rounded_full().bg(t.foreground);
+  }
+
   badge(t, text) {
     return div().absolute().top(-2).right(-2).h(15).min_w(15).px(4).flex().items_center().justify_center().rounded_full()
       .bg(t.solid).text_color(t.solid_foreground).text_size(10).child(text);
@@ -285,7 +291,8 @@ export default class Rail extends View {
     this.sync(t);
     const tree = layout();
     const state = panelState(tree);
-    const cwd = focused()?.cwd ?? null;
+    // The Changes count is of the folder the modules show: the focused one, or the picked worktree.
+    const focus = focused()?.cwd ?? null, { cwd, pin } = placeOf({ cwd: focus, on: null }, shared(PIN_KEY));
     const remote = this.isRemote();
     if (remote !== this.remote) { this.remote = remote; this.cwd = undefined; }
     if (cwd !== this.cwd) { this.cwd = cwd; if (!checking()) { const pending = this.query(cwd); cx.spawn((c) => this.refresh(c, cwd, pending)); } }
@@ -295,10 +302,13 @@ export default class Rail extends View {
     const ids = this.ids(state);
     const names = new Map(MODULES);
     const lifted = this.drag?.dragging ? this.drag : null;
+    const list = remote ? null : listFor(shared(WORKTREES_KEY), focus);
+    const active = list !== null && changedElsewhere(list, pin ?? rootOf(list, focus)).length > 0;
     const marks = { changes: badgeText(this.count), subagents: badgeText(this.subCount) };
     const buttons = ids.map((id) =>
       this.button(t, id, names.get(id), id, !state.hidden && state.active === id, (e, cx) => this.pressDown(id, e, cx), lifted?.id === id)
-        .when(marks[id] != null, (el) => el.child(this.badge(t, marks[id]))));
+        .when(marks[id] != null, (el) => el.child(this.badge(t, marks[id])))
+        .when(id === "changes" && active, (el) => el.child(this.activity(t))));
     // Drop mark: below the target when moving down, above it when moving up.
     const from = lifted ? ids.indexOf(lifted.id) : -1;
     const { width, top, pitch, button } = RAIL_GEOMETRY;

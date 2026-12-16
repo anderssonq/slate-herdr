@@ -11,6 +11,8 @@ import { isDark } from "./tokens.js";
 import { Button, card, moduleHeader, divider, footer, sectionStack } from "./ui.js";
 import { locate } from "./files-tree.js";
 import { nextPlace } from "./file-kit.js";
+import { PIN_KEY, WORKTREES_KEY, deepest, listFor, placeOf, readPin } from "./worktrees.js";
+import { WorktreeBar } from "./worktree-bar.js";
 import { panelState } from "./panel.js";
 import { iconFor, iconsOn } from "./file-icons.js";
 import { pickAgent } from "./agent-send.js";
@@ -54,6 +56,7 @@ export default class Module extends View {
     this.scroll = ScrollHandle.new();
     this.guard = { sending: false };
     this.memory = {};
+    this.worktrees = new WorktreeBar("mods/sh-search", cx);
     this.context = null;
     this.typing = newTyping();
     this.queue = runQueue();
@@ -122,7 +125,8 @@ export default class Module extends View {
 
   // The folder Files shows (the same two functions Files uses, ADR-0012): a click inside a mod keeps the place.
   place() {
-    const located = locate({ space: spaces().find((s) => s.active), focus: focused(), panes: panes() });
+    const raw = shared(PIN_KEY), seen = locate({ space: spaces().find((s) => s.active), focus: focused(), panes: panes() });
+    const located = { ...placeOf(seen, raw), focus: seen.cwd, asked: readPin(raw)?.path ?? null };
     const next = nextPlace(this.context, { ...located, key: JSON.stringify([located.cwd ?? null, located.on ?? null]) }, focused());
     this.context = next;
     // A change of place drops the filter: its folder belongs to the old one.
@@ -175,8 +179,9 @@ export default class Module extends View {
     const query = this.field.value();
     if (query.trim() === "") { this.clear(); cx.notify(); return; }
     const place = this.place();
-    const request = { id: ++this.runSeq, query, prefs: this.prefs(), place: { cwd: place.cwd, on: place.on }, vault: vaultRoot(), folder: this.filter?.folder ?? "", replace: this.replacing ? this.replaceField.value() : undefined };
+    const request = { id: ++this.runSeq, query, prefs: this.prefs(), place: { cwd: place.cwd, on: place.on }, vault: vaultRoot(), tree: this.treeOf(place), folder: this.filter?.folder ?? "", replace: this.replacing ? this.replaceField.value() : undefined };
     this.vaultAsked = request.vault;
+    this.treeAsked = request.tree;
     this.loading = true;
     const step = this.queue.ask(request);
     if (step.start) this.start(step.start, cx);
@@ -258,6 +263,7 @@ export default class Module extends View {
   }
 
   reviewReason() {
+    if (this.moved()) return "Searching this worktree";
     return reviewReason({
       query: this.field.value(), remote: this.place().on != null, files: Boolean(this.filter) || this.prefs().scopes.includes("files"),
       engine: this.engine, hits: this.result?.hits ?? [],
@@ -294,6 +300,24 @@ export default class Module extends View {
     cx.spawn(async (c) => this.runNow(c));
   }
 
+  // The worktree a place is in; null when its repo has one only, as before there was a bar.
+  treeOf(place) {
+    return place.pin ?? deepest(listFor(shared(WORKTREES_KEY), place.cwd)?.trees ?? [], place.cwd)?.path ?? null;
+  }
+
+  // The results, and a Replace of them, are of another worktree than the one the bar names. A repo with no list keeps them, as before.
+  moved() {
+    const tree = this.treeOf(this.place()), was = this.result?.request;
+    return Boolean(was) && tree !== null && (was.tree ?? this.treeOf({ cwd: was.place.cwd })) !== tree;
+  }
+
+  followWorktree(cx) {
+    const tree = this.treeOf(this.place());
+    if (!this.moved() || this.treeAsked === tree) return;
+    this.treeAsked = tree;
+    cx.spawn(async (c) => this.runNow(c));
+  }
+
   // The clear Button: the whole folder again, with the same query and the stored scopes.
   clearFolder(cx) {
     this.filter = null;
@@ -315,6 +339,7 @@ export default class Module extends View {
 
   // ↑ ↓ move the selection, ↵ opens it, ⌘↵ sends it, Esc drops it. With no hit selected ↵ and ⌘↵ do nothing (Q-B4-7).
   keyDown(e, cx) {
+    if (this.worktrees.hasKeys()) return;
     const keys = {
       up: () => this.move(-1, cx), down: () => this.move(1, cx), enter: () => this.act(cx, (hit) => this.openHit(hit, cx)),
       "cmd-enter": () => this.act(cx, (hit) => this.sendHit(hit, cx)), escape: () => this.deselect(cx),
@@ -503,6 +528,7 @@ export default class Module extends View {
     this.consumeMenu(cx);
     this.consumeFolder(cx);
     this.followVault(cx);
+    this.followWorktree(cx);
     const prefs = this.prefs(), sections = this.sections();
     const font = settings()?.font_family ?? null;
     const on = {
@@ -526,6 +552,7 @@ export default class Module extends View {
     const stack = sectionStack(t, { module: "search", state: sections, spec: SECTIONS, bodies: { results: body }, headers: { results: this.resultsHeader(t, sections) } });
     const keys = footerOf(this.engine);
     const bar = footer(t, div().flex_1().min_w(0).truncate().child(keys.hints.join(" · ")), div().flex_none().child(keys.engine));
-    return card(t, dark, header, find, divider(t), stack, bar).id("search").track_focus(this.focus).on_key_down((e, c) => this.keyDown(e, c));
+    const place = this.place(), worktrees = place.on != null ? null : this.worktrees.render(t, place.focus ?? null, place.cwd ?? null);
+    return card(t, dark, header, worktrees, find, divider(t), stack, bar).id("search").track_focus(this.focus).on_key_down((e, c) => this.keyDown(e, c));
   }
 }

@@ -2,6 +2,18 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+### Added
+- Review the work that an agent does in another git worktree, with no new space and no change of focus. A bar under the header of Files,
+  Search, Changes and Git lists the worktrees of the repo, with their changed files, their commits and the agent inside. A press shows
+  that worktree in the four modules, and × follows the focused pane again. A dot marks the worktrees that changed since you last saw
+  them. Review opens Git with what the branch adds to its base. The bar shows only in a repo with two or more worktrees.
+  After an update, copy `mods/sh-side`, `sh-rail`, `sh-files`, `sh-search`, `sh-changes` and `sh-git`.
+
+### Fixed
+- Replace is off while the results of Search are of another worktree than the one shown, and the search runs again there.
+
 ## 1.2.0
 
 ### Added

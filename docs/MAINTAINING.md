@@ -400,3 +400,12 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - A press focuses the pane first, because the modules follow the focused pane, then selects the module and shows the panel. It never hides it.
 - The buttons stay at the right edge: the split, zoom and close buttons that the pointer brings in are drawn at their left. While the pointer is on the header no new button comes or goes, and the state is at the left of them all. Keep these rules, or a press can land on Close.
 - It reads the subagents every 5 s and git every 10 s (panes of one folder share the answer), and only a pane on screen (the shown tab, not behind a zoomed pane), on this Mac, in a visible window. A covered window reads nothing, so a new pane can show no buttons until you look at it.
+
+## 24. Worktrees
+
+- A bar in Files, Search, Changes and Git picks the worktree they show. Adapted from Herdsidian (ADR-0020). It never switches by itself: these modules write.
+- Two `shared` keys. `slate-herdr.worktrees` is the list, written by `sh-side` only. `slate-herdr.worktree-pin` is the pick, `{ path, roots, not }`. `lib/worktrees.js` is pure and says what they mean; `lib/worktree-bar.js` draws the bar.
+- `placeOf` decides where a module looks, and `placeNow` (Changes, Git) is also what the yes of a card uses. Keep it sync and free of git: waiting for git once sent a Stage to the wrong worktree in Herdsidian. The write gates did not change: they still ask git for the root right before a write.
+- The reader is `mods/sh-side/worktrees-watch.js`, in the part "spaces". It is not in the rail, because the locked test AC-SUB-18 allows no other git command there. It runs when the focused folder changes and every 15 s, only with the window active, for 12 worktrees at most, and only reads.
+- `shared` is kept on disk, so the pick and the list are cleared at the start, by `sh-side` and by the first bar of the run.
+- Known limits: with the sidebar fully hidden since the start there is no list, so no bar, until it shows once. A repo nested in a worktree that was never focused shows the pick for one read. This Mac only.

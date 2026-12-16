@@ -5,7 +5,8 @@
 import { notify } from "herdr";
 import { io } from "./git-io.js";
 import { shortHash } from "./git-model.js";
-import { isLost, readCount, readMergeBase, readPair } from "./git-read.js";
+import { baseOf } from "./git-compare.js";
+import { isLost, readCount, readDefaultBranch, readMergeBase, readPair } from "./git-read.js";
 
 const whereOf = (view) => ({ root: view.read.root, on: null });
 const comparison = ({ from, to, title, separate = false, empty = null }) => ({
@@ -54,13 +55,23 @@ export function compareWith(view, hash, cx) {
 // What the branch of `row` (a row of Refs) adds since it left its base.
 export function compareBase(view, row, cx) {
   const base = view.refs.base(view.read.snap);
-  if (!base || base.full === row.full) return;
+  if (base && base.full !== row.full) begin(view, cx, (where) => againstBase(where, base, row));
+}
+
+// What the HEAD of the worktree shown adds (the Review of the worktree list). Refs can be closed, so the default branch is read here.
+export function compareHead(view, cx) {
+  const { snap } = view.read, row = { name: snap.branch ?? shortHash(snap.head), sha: snap.head };
   begin(view, cx, async (where) => {
-    const { hash: from, error } = await readMergeBase(io, where, base.sha, row.sha);
-    if (error) { notify({ title: error, level: "info" }); return null; }
-    const none = from === null ? `No common commit with ${base.name}` : null;
-    return comparison({ from, to: row.sha, title: `What ${row.name} adds to ${base.name}`, empty: none ?? (from === row.sha ? "Nothing to compare" : null) });
+    const base = baseOf({ refs: snap.refs, head: await readDefaultBranch(io, where) });
+    return base ? againstBase(where, base, row) : null;
   });
+}
+
+async function againstBase(where, base, row) {
+  const { hash: from, error } = await readMergeBase(io, where, base.sha, row.sha);
+  if (error) { notify({ title: error, level: "info" }); return null; }
+  const none = from === null ? `No common commit with ${base.name}` : null;
+  return comparison({ from, to: row.sha, title: `What ${row.name} adds to ${base.name}`, empty: none ?? (from === row.sha ? "Nothing to compare" : null) });
 }
 
 // A comparison stands or is being read. Every way to drop one moves compareTicket on.

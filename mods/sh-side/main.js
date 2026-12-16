@@ -5,6 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { FolderName } from "./side-folder-view.js";
 import { SpaceList } from "./spaces.js";
+import { WorktreesWatch } from "./worktrees-watch.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 // Field fill: surface in dark, canvas in light (the canvas luminance tells which; AC-LSB-1).
@@ -24,6 +25,8 @@ export default class SheetSide extends View {
     const persist = !checking();
     if (this.part === "spaces") {
       this.spaces = new SpaceList(cx, persist);
+      // One copy of this part is in the layout, and a hidden block keeps running: it reads the worktrees for the modules.
+      this.worktrees = new WorktreesWatch(cx);
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);

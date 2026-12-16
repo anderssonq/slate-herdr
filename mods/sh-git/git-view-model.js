@@ -212,11 +212,12 @@ export function gitState({ folder, read, loading }) {
   });
 }
 
-// shared("slate-herdr.open") -> the hash to select or the file (an absolute path) whose history is asked; null when the request is not
+// shared("slate-herdr.open") -> the hash to select, the file (an absolute path) whose history is asked or the worktree to review; null when the request is not
 // for Git, is stale or already handled.
 export function openRequest(request, { handled, now }) {
   const id = request?.id ?? null;
   if (id === null || id === handled || request.module !== "git" || !isFreshRequest(request, now)) return null;
   if (typeof request.historyOf === "string") return { id, historyOf: request.historyOf };
+  if (typeof request.review === "string") return { id, review: request.review };
   return isHash(request.commit) ? { id, commit: request.commit } : null;
 }
