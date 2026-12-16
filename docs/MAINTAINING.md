@@ -13,7 +13,7 @@ Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "instal
 | `layouts/slate-herdr.json` | `layouts/slate-herdr.json` |
 | `layouts/slate-herdr.svg` | `layouts/slate-herdr.svg` (the preview) |
 | `themes/slate_herdr.json`, `themes/slate_herdr_light.json` | `themes/` |
-| `mods/sh-rail`, `mods/sh-tabs`, `mods/sh-side` | `mods/` |
+| `mods/sh-rail`, `mods/sh-tabs`, `mods/sh-side`, `mods/sh-pane` | `mods/` |
 | `mods/sh-files`, `mods/sh-search`, `mods/sh-changes`, `mods/sh-git`, `mods/sh-vault` | `mods/` |
 | `mods/sh-replace` (the Replace dialog, section 19) | `mods/` |
 | `mods/sh-subagents` (the Subagents module, section 21) | `mods/` |
@@ -24,8 +24,8 @@ Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "instal
 Notes:
 - Each mod folder holds its own byte copies of the `lib/` files it needs. A mod cannot import from another folder. After you change a file in `lib/`, copy it into every mod that holds a copy. Lint rule L6 fails if a copy differs.
 - Some `lib/` files are copies of Herdsidian files. They are listed with their hash in `scripts/upstream.json`. Do not edit them.
-- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), and `archive.js` (Herdsidian's with its own key and without three unused functions, R129), and `agent-labels.js` (a part of the shipped `sheet-side/agents.js`). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
-- `sh-tabs` is a clone of the shipped `sheet-tabs` and `sh-side` is a clone of the shipped `sheet-side`. The shipped mods are never edited. Do not run `mod.clone` again over an edited clone.
+- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), `archive.js` (Herdsidian's with its own key and without three unused functions, R129), `agent-labels.js` (a part of the shipped `sheet-side/agents.js`), and `badge.js` (the number of changed files, for the rail and the pane header). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
+- `sh-tabs`, `sh-side` and `sh-pane` are clones of the shipped `sheet-tabs`, `sheet-side` and `sheet-pane`. The shipped mods are never edited. Do not run `mod.clone` again over an edited clone.
 
 ## 2. Which copy wins
 
@@ -63,8 +63,8 @@ Keys.json is not in `.spec/baseline.sha256` (the merge changes it by design).
 
 Herdr updates replace the shipped mods. The clones do not follow. After an update:
 
-1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, and `mods/sh-side` against the shipped `sheet-side`, file by file.
-2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look, the shape marks, and in `sh-side` the folders and Archived of section 15).
+1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, `mods/sh-side` against the shipped `sheet-side`, and `mods/sh-pane` against the shipped `sheet-pane`, file by file.
+2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look, the shape marks, and in `sh-side` the folders and Archived of section 15, and in `sh-pane` the light and the buttons of section 23).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
 4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
 5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
@@ -100,7 +100,7 @@ Mods use only the closed color names. No red, green or yellow for status. Lint r
 - The root `preview` is `layouts/slate-herdr.svg`. It shows the left sidebar, the tab row, the terminal sheet, one module card (sections only) and the rail. It holds fixed hex colors: this is allowed in the SVG, it is not a mod.
 - The blocks `sidebar-top`, `spaces` and `agents` use `sh-side`. The block `sidebar-footer` uses `sh-usage` (see below).
 - After you install the layout, switch to it: `herdr-app do layout.switch '{"name":"slate-herdr"}'`. Herdr keeps the shown layout in `shared.json`. Herdr can also write clicks into the installed layout (`layout.set`); the installed copy wins, and you copy it back here (`.spec/SPEC.md` section 8).
-- Solo run: `node scripts/solo.js <files|search|changes|git|vault|subagents> [--home dir]` makes a temp home with that module, `sh-rail`, `sh-tabs`, `sh-side`, the themes, the cut layout and `run.sh`. It never starts Herdr and never deletes. It refuses the real app home, a path outside the temp folder, a link that leaves it, and a non-empty folder without the `.slate-herdr-solo` marker. The solo home also gets `shared.json` (layout `slate-herdr`) and a `keys.json` with the repo sections. Use the printed lines below to start and stop the second window. Do not run the solo home against the real home. Known limit (R82): an existing EMPTY folder given with `--home` gets no owner or mode check; use the default temp home or a folder you made.
+- Solo run: `node scripts/solo.js <files|search|changes|git|vault|subagents> [--home dir]` makes a temp home with that module, `sh-rail`, `sh-tabs`, `sh-side`, `sh-pane`, `sh-usage`, the themes, the cut layout and `run.sh`. It never starts Herdr and never deletes. It refuses the real app home, a path outside the temp folder, a link that leaves it, and a non-empty folder without the `.slate-herdr-solo` marker. The solo home also gets `shared.json` (layout `slate-herdr`) and a `keys.json` with the repo sections. Use the printed lines below to start and stop the second window. Do not run the solo home against the real home. Known limit (R82): an existing EMPTY folder given with `--home` gets no owner or mode check; use the default temp home or a folder you made.
 - Solo run details: the script prints `Start:`, `Stop:`, `Switch:` and `Check:` lines. Every path in them is quoted. The `Start:` line is `'<home>/run.sh' herdr-app > '<home>/app.log' 2>&1 &`. The `Stop:` line is `'<home>/run.sh' herdr-app do app.quit`. A new home has mode 0700. An existing home with the marker is refused when another user owns it or when it is writable by other users (group or world, `mode & 022`).
 - Socket folder (R83): `run.sh` makes one short private folder with `mktemp -d /private/tmp/shs.XXXXXX` and sets `XDG_RUNTIME_DIR` to it. The macOS socket path limit is 103 bytes and the default solo home path is about 98 characters, so a socket inside the home would not fit. This folder is empty, mode 0700 and owned by the user. It is the only solo write outside the home. `run.sh` never deletes it (the OS cleans `/private/tmp`). If `mktemp` fails, `run.sh` stops.
 - Solo runs are macOS only (they use `/private/tmp`). `run.sh` prints the runtime folder on stderr (`solo runtime folder: <dir>`). It also sets `XDG_DATA_HOME` and `XDG_CACHE_HOME` inside the home.
@@ -391,3 +391,12 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - Archived spaces and agents are listed last and say "Archived". Going to one does not restore it.
 - Recent holds commands only and is separate from the recent list of Herdr's palette (`localStorage` is per mod).
 - A solo home (section 8) does not hold this mod, so the search field does nothing there. Use `scripts/demo.sh` to see it.
+
+## 23. The pane header
+
+- `mods/sh-pane` is a clone of the shipped `sheet-pane`, one copy per pane. It leaves out `program_background`, which this layout does not use.
+- The light: native animations only (`loop` for the breath, `transition` for the fade in and out). It is drawn only while the agent works and 700 ms more, so an idle pane animates nothing. It replaces the turning arc of the shipped header.
+- The buttons: the subagents that work under the agent of this pane (Claude Code only, the same reader as the rail) and the changed files of its folder (the same git call as the rail, `lib/badge.js`). Below 520 px they show numbers only, and below 300 px they are not drawn: there is no room beside the other buttons.
+- A press focuses the pane first, because the modules follow the focused pane, then selects the module and shows the panel. It never hides it.
+- The buttons stay at the right edge: the split, zoom and close buttons that the pointer brings in are drawn at their left. While the pointer is on the header no new button comes or goes, and the state is at the left of them all. Keep these rules, or a press can land on Close.
+- It reads the subagents every 5 s and git every 10 s (panes of one folder share the answer), and only a pane on screen (the shown tab, not behind a zoomed pane), on this Mac, in a visible window. A covered window reads nothing, so a new pane can show no buttons until you look at it.
