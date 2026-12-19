@@ -5,6 +5,7 @@ import { checking, exec, focused, home, knownAgents, panes, readTextFile, theme,
 import { createUsage, FETCH_LIMIT_MS, providersFrom } from "./usage.js";
 import { focusedProgramKey } from "./usage-status.js";
 import { createHybrid } from "./usage-source.js";
+import { createOpencodeUsage } from "./opencode-usage.js";
 import { HISTORY_REL, parseHistory, samplesOf, saveSamples } from "./usage-history.js";
 
 const THEME_MS = 500; // the theme watch: two colors compared, no file I/O
@@ -86,11 +87,17 @@ export function startUsage(cx, { role }) {
         task?.cancel?.();
       };
     };
-    const usage = createUsage({
-      exec, readTextFile, after, now: () => Date.now(), onChange: touch,
-      // The dialog asks every DIALOG_MS: a reading is stale just before the next tick even with exec latency.
-      ttlMs: role === "dialog" ? DIALOG_MS - FETCH_LIMIT_MS : undefined,
-    });
+    // The dialog asks every DIALOG_MS: a reading is stale just before the next tick even with exec latency.
+    const ttlMs = role === "dialog" ? DIALOG_MS - FETCH_LIMIT_MS : undefined;
+    const others = createUsage({ exec, readTextFile, after, now: () => Date.now(), onChange: touch, ttlMs });
+    const opencode = createOpencodeUsage({ exec: (command, args) => exec(command, args, { timeout: STAT_LIMIT_MS }), after, now: () => Date.now(), onChange: touch, ttlMs });
+    const usage = {
+      hover(keys) {
+        others.hover(keys.filter((key) => key !== "opencode"));
+        if (keys.includes("opencode")) opencode.hover();
+      },
+      view: (key) => (key === "opencode" ? opencode.view() : others.view(key)),
+    };
     hybrid = createHybrid({
       usage,
       exec: (command, args) => exec(command, args, { timeout: STAT_LIMIT_MS }),
