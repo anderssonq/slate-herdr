@@ -144,6 +144,7 @@
     }
   },
   "type": "row",
+  "resizable": false,
   "children": [
     {
       "id": "sidebar",
@@ -225,6 +226,11 @@
       "resizable": false,
       "background": "#14120Bbd"
     },
+    {
+      "id": "work-panel",
+      "type": "row",
+      "resizable": true,
+      "children": [
     {
       "id": "work",
       "type": "column",
@@ -319,6 +325,7 @@
       },
       "min": 280,
       "max": 10000,
+      "resizable": false,
       "hidden": false,
       "padding": [
         8,
@@ -389,9 +396,11 @@
           "type": "row",
           "children": [],
           "size": {
-            "px": 8
+            "px": 0
           }
         }
+      ]
+    }
       ]
     },
     {

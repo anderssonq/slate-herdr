@@ -110,3 +110,11 @@ test("AC-RAIL-4 a key for the module that is shown hides the panel; for a hidden
   assert.deepEqual((await press("git", tree({ hidden: false, active: "git" }))).runs, [["layout.hide", { id: "side-panel" }]]);
   assert.deepEqual((await press("git", tree({ hidden: true, active: "files" }))).runs, [["layout.select", { stack: "side-body", child: "git" }], ["layout.show", { id: "side-panel" }]]);
 });
+
+test("the rail gives its buttons the same padding on the left and right", async () => {
+  const { out } = await press(null, tree({ hidden: false, active: "files" }));
+  const { RAIL_GEOMETRY: g } = await load("lib/rail-order.js");
+  const horizontal = (g.width - g.button) / 2;
+  assert.ok(out.calls.some(([name, args]) => name === "px" && args[0] === horizontal));
+  assert.ok(!out.calls.some(([name]) => name === "pr"));
+});

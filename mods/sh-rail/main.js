@@ -315,7 +315,7 @@ export default class Rail extends View {
     const markAt = lifted && lifted.target >= 0 && lifted.target !== from
       ? top + lifted.target * pitch + (lifted.target > from ? button + 1 : -3)
       : null;
-    return div().relative().flex().flex_col().items_center().size_full().gap(pitch - button).py(top).pr(width - button)
+    return div().relative().flex().flex_col().items_center().size_full().gap(pitch - button).py(top).px((width - button) / 2)
       .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
       .on_window_mouse_up("left", (e, cx) => this.release(e, cx))
       .children(buttons)
