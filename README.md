@@ -53,7 +53,7 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
 
 | Module | Key | What you do there |
 |---|---|---|
-| **Files** | `⇧⌘E` | Browse, edit, move, rename and create files. Git marks in the tree, undo for moves and the Trash. |
+| **Files** | `⇧⌘E` | Browse, edit, move, rename and create files. Open a file in its own Slate window from its menu. Git marks, undo and the Trash. |
 | **Search** | `⇧⌘F` | Search files, notes and commits at once. Replace across files after you review each change. |
 | **Changes** | `⇧⌘G` | Read the diff, stage a file or one hunk, mark files as viewed, commit. |
 | **Git** | `⇧⌘H` | History with its graph, branches, tags, stashes, compare, pull requests. |
@@ -106,8 +106,8 @@ solid. The theme follows the system. Settings → Look turns the glass off.
 ![Usage: the 5 hour and 7 day limits of Claude Code with their forecast, and a chart of the week against an even pace](docs/usage.png)
 
 The solid bar is what you used, the striped part is where you are heading, and the line is an even pace.
-Claude Code and Codex show limits, Kiro shows the credits of the month, opencode the last 7 days. Grok needs
-the status line hook of Herdsidian.
+Claude Code and Codex show limits, Kiro shows the credits of the month, and opencode shows tokens, sessions and
+prompts for the last 7 days. Grok needs the status line hook of Herdsidian.
 
 </details>
 

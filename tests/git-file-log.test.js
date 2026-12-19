@@ -308,7 +308,7 @@ const ALL = ["files", "search", "changes", "git", "vault"];
 const FILE = { path: "src/a.js", dir: false };
 const build = async (row, extra = {}) => (await menu()).treeMenu({ row, root: ROOT, remote: false, picked: [], modules: ALL, repo: true, changed: true, ...extra });
 const ids = (out) => out.items.map((i) => i.id);
-const BEFORE = ["open-with", "open-changes", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"];
+const BEFORE = ["open-window", "open-with", "open-changes", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"];
 
 test("AC-D4-FH-1 the Files menu of a file has History of this file right after Open in Changes; every other row is where it was", async () => {
   const out = await build(FILE);

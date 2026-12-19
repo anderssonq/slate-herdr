@@ -27,7 +27,7 @@ test("AC-B2-FILES-3 a right click on a file row opens a frameless popup of the s
   assert.equal(spec.mod, "sh-files");
   assert.ok(h.cx.stopped >= 1, "the click was stopped, so no row below reacts");
   const pop = await h.popup();
-  assert.deepEqual(idsOf(pop), ["open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"]);
+  assert.deepEqual(idsOf(pop), ["open-window", "open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"]);
   assert.ok(pop.node("menu-delete") && pop.node("menu-rename"), "the rows are drawn");
 });
 

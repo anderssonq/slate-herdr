@@ -4,8 +4,8 @@
 //     current null -> located. Same key -> current. A space change -> located. A new folder is followed only when the focus is a terminal
 //     (focus.terminal not null); a focus that is not a terminal (a click in a mod: pane/terminal/cwd null) keeps `current` (same object).
 //   syntaxOf(t, dark) -> { keyword, string, comment, function, type, number, constant, variable, operator, punctuation, boolean,
-//     "string.escape" } as concrete theme colors: comment muted, keyword link, string mark_4, number/constant/boolean mark_2,
-//     function/type mark_3, all else foreground; a color under 4.5:1 against cardFill(t, dark) becomes foreground. No hex in the source.
+//     "string.escape" } as concrete theme colors: comment code_comment, keyword/boolean/type code_keyword, string code_string,
+//     number/constant/function/variable code_number, operator code_comment; a color under 4.5:1 against cardFill(t, dark) becomes foreground.
 //   treeMenu({ row, root, remote }) -> { items, texts, target }; row = { path (relative, "" = root), dir, root? }.
 //     items = [{ id, label, disabled, local }]; ids: new-file, copy-path, copy-relative, rename, delete. texts = what the local rows copy.
 //   previewMenu({ value, range, abs, root }) -> { items, texts }; ids: copy, copy-path, copy-relative.
@@ -94,11 +94,17 @@ for (const [name, dark] of [["slate_herdr", true], ["slate_herdr_light", false]]
   });
 }
 
-test("AC-B2-FILES-2 syntaxOf: the colors are not all one (comments and strings stay distinguishable from plain text where the theme allows)", async () => {
+test("AC-B2-FILES-2 syntaxOf: keywords, strings, variables, functions and comments use distinct rich theme colors", async () => {
   const syntaxOf = need(await model(), "syntaxOf");
   const t = themeOf("slate_herdr");
   const syntax = syntaxOf(t, true);
-  assert.ok(new Set(KEYS.map((k) => syntax[k])).size >= 2);
+  assert.equal(syntax.keyword, t.code_keyword);
+  assert.equal(syntax.string, t.code_string);
+  assert.equal(syntax.variable, t.code_number);
+  assert.equal(syntax.function, t.code_number);
+  assert.equal(syntax.comment, t.code_comment);
+  assert.ok(new Set(KEYS.map((k) => syntax[k])).size >= 5);
+  for (const key of ["keyword", "string", "variable", "function", "comment"]) assert.notEqual(syntax[key], t.foreground, key);
 });
 
 test("AC-B2-FILES-2 files-model.js has no hex color literal (colors come from theme() at run time, ADR-0003)", () => {
@@ -113,7 +119,7 @@ const byId = (menu, id) => menu.items.find((i) => i.id === id);
 test("AC-B2-FILES-10 treeMenu of a file: Copy path, Copy relative path, Rename, Delete (the copies are done by the popup)", async () => {
   const treeMenu = need(await model(), "treeMenu");
   const menu = treeMenu({ row: { path: "src/main.js", dir: false }, root: "/work/proj", remote: false, repo: true, changed: true });
-  assert.deepEqual(idsOf(menu), ["open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"]);
+  assert.deepEqual(idsOf(menu), ["open-window", "open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"]);
   assert.equal(byId(menu, "copy-path").label, "Copy path");
   assert.equal(byId(menu, "copy-relative").label, "Copy relative path");
   assert.match(byId(menu, "rename").label, /^Rename/);

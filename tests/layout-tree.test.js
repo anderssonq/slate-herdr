@@ -123,21 +123,26 @@ test("AC-FND-10 the sheet holds only main", () => {
   assert.deepEqual(need(layout(), "sheet").children.map((c) => c.id), ["main"]);
 });
 
-test("AC-FND-10 the root children are sidebar, work, side-panel, rail in that order", () => {
-  assert.deepEqual(layout().children.map((c) => c.id), ["sidebar", "work", "side-panel", "rail"]);
+test("AC-FND-10 only the work/panel boundary is draggable; the sidebar and rail boundaries stay fixed", () => {
+  const root = layout(), nested = need(root, "work-panel");
+  assert.deepEqual(root.children.map((c) => c.id), ["sidebar", "work-panel", "rail"]);
+  assert.equal(root.resizable, false);
+  assert.deepEqual(nested.children.map((c) => c.id), ["work", "side-panel"]);
+  assert.equal(nested.resizable, true);
 });
 
 // R32: "max 900" and "children side-body, side-gutter" are superseded by AC-B2-FULL-3 (ADR-0009): max >= 10000 and the hidden left gutter.
-test("AC-FND-10 side-panel is 348 px, min 280, max 10000 (AC-B2-FULL-3), shown, padding [8, 0], with the hidden left gutter, side-body and the 8 px side-gutter", () => {
+test("AC-FND-10 side-panel is 348 px, min 280, max 10000 (AC-B2-FULL-3), not resizable, shown, padding [8, 0], with the hidden left gutter, side-body and no right gap", () => {
   const panel = need(layout(), "side-panel");
   assert.equal(panel.type, "row");
   assert.deepEqual(panel.size, { px: 348 });
   assert.equal(panel.min, 280);
   assert.ok(panel.max >= 10000, `side-panel.max must be at least 10000, got ${panel.max}`);
+  assert.equal(panel.resizable, false);
   assert.equal(panel.hidden, false);
   assert.deepEqual(panel.padding, [8, 0]);
   assert.deepEqual(panel.children.map((c) => c.id), ["side-gutter-left", "side-body", "side-gutter"]);
-  assert.deepEqual(need(layout(), "side-gutter").size, { px: 8 });
+  assert.deepEqual(need(layout(), "side-gutter").size, { px: 0 });
 });
 
 test("AC-FND-10 side-body is a stack of files, search, changes, git, vault, subagents in that order, active files", () => {

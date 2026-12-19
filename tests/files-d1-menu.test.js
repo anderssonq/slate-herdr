@@ -25,11 +25,11 @@ const ROOT = "/work/proj";
 const ALL = ["files", "search", "changes", "git", "vault"];
 const MAC_ONLY = "Works on this Mac only";
 const LABELS = {
-  "open-with": "Open with…", "open-changes": "Open in Changes", history: "History of this file", reveal: "Reveal in Finder", "new-file": "New file here",
+  "open-window": "Open in new Slate window", "open-with": "Open with…", "open-changes": "Open in Changes", history: "History of this file", reveal: "Reveal in Finder", "new-file": "New file here",
   "new-folder": "New folder here", duplicate: "Duplicate", copy: "Copy", paste: "Paste", "copy-path": "Copy path",
   "copy-relative": "Copy relative path", rename: "Rename…", delete: "Delete…", find: "Find in folder",
 };
-const FILE_IDS = ["open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"];
+const FILE_IDS = ["open-window", "open-with", "open-changes", "history", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"];
 const FOLDER_IDS = ["open-with", "find", "reveal", "new-file", "new-folder", "duplicate", "copy", "paste", "copy-path", "copy-relative", "rename", "delete"];
 const ROOT_IDS = ["new-file", "new-folder", "paste", "find", "reveal", "copy-path"];
 const MULTI_IDS = ["copy", "copy-path", "copy-relative", "delete"];

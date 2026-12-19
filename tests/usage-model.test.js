@@ -124,6 +124,12 @@ test("pill: a stats provider shows its cost and no mark", () => {
   assert.equal(m.mark, null);
 });
 
+test("pill: current opencode stats omit the token total and show only the 5 h delta", () => {
+  const current = ok({ kind: "stats", cost: "101M tokens · Δ 5h 20%", label: "7 d · 4 sessions · 27 prompts", fiveHour: { tokens: 19642765, percent: 20 } });
+  const m = pill({ providers: [OPENCODE], view: viewOf({ opencode: current }) });
+  assert.equal(m.text, "Δ 5h 20%");
+});
+
 // ---------------- cardModel ----------------
 
 test("card: loading the agent list gives a note, not sections", () => {
@@ -345,6 +351,13 @@ test("dialog: providers without limits (opencode, Kiro, Grok) go to the others l
   assert.equal(kiro.label, "Dec");
   assert.equal(grok.text, "$3.50");
   assert.equal(grok.label, "Dec");
+});
+
+test("dialog: current opencode JSON stats show total tokens with the sessions and prompts label", () => {
+  const current = ok({ kind: "stats", cost: "62.2M tokens", input: "2M", output: "100K", label: "7 d · 4 sessions · 23 prompts" });
+  const m = dialog({ providers: [OPENCODE], view: viewOf({ opencode: current }) });
+  assert.equal(m.others[0].text, "62.2M tokens");
+  assert.equal(m.others[0].label, "7 d · 4 sessions · 23 prompts");
 });
 
 // ---------------- dialogModel: chart ----------------

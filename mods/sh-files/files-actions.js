@@ -415,7 +415,16 @@ export function confirmDelete(view, cx) {
   });
 }
 
-// ---- Open with, Reveal, Find in folder, Open in Changes, History of this file ----
+// ---- Open in a Slate window, Open with, Reveal, Find in folder, Open in Changes, History of this file ----
+
+// A dialog gets a fixed root and file: it never follows the focused pane. Its native backdrop is the same one Settings uses.
+function startOpenWindow(view, target, cx) {
+  if (target.dir || !ready(view, cx)) return;
+  const root = view.context.cwd, file = absOf(root, target.path);
+  cx.spawn(async () => {
+    openOverlay({ mod: MOD, kind: "dialog", modal: true, width: 0.8, height: 0.8, props: { fileWindow: { root, file } } });
+  });
+}
 
 // The apps found are offered in a second popup, at the place of the right click.
 function startOpenWith(view, target, cx) {
@@ -459,6 +468,7 @@ const OPS = {
   paste: (view, item, cx) => startPaste(view, targetOf(item), cx),
   duplicate: (view, item, cx) => startDuplicate(view, item.path, cx),
   rename: (view, item, cx) => openRename(view, item.path, cx),
+  "open-window": startOpenWindow,
   "open-with": startOpenWith,
   reveal: (view, item, cx) => startOpen(view, ({ cwd, remote }) => revealItem({ abs: absOf(cwd, item.path), remote }), cx),
   find: (view, item, cx) => startRequest(view, findRequest, targetOf(item), cx),

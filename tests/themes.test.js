@@ -5,7 +5,7 @@ import { THEME_NAMES, installedTheme, themeFile, themeOf } from "./support/theme
 // The table of SIDEBAR-SPEC.md section 4, written as in the spec (plan 2.2). Hex is compared without case.
 const EXPECTED = {
   dark: {
-    background: "#1B1913", foreground: "#EDECEC", selection: "#2D2B26", cursor: "#EDECEC",
+    background: "#1B1913", foreground: "#EDECEC", selection: "#504C42", cursor: "#EDECEC",
     colors: {
       canvas: "#14120B", chrome: "#14120B", surface: "#1B1913", popover: "#1B1913",
       raised: "#2D2B26", hover: "#2D2B26", selected: "#2D2B26", border: "#2E2C26", input: "#6A6854",
@@ -16,7 +16,7 @@ const EXPECTED = {
     extras: { link: "#EB5600" },
   },
   light: {
-    background: "#FBFBFB", foreground: "#121212", selection: "#E9E9E9", cursor: "#121212",
+    background: "#FBFBFB", foreground: "#121212", selection: "#C9C7C2", cursor: "#121212",
     colors: {
       canvas: "#F1F1F1", chrome: "#F1F1F1", surface: "#FBFBFB", popover: "#FBFBFB",
       raised: "#E9E9E9", hover: "#E9E9E9", selected: "#E9E9E9", border: "#D8D8D8", input: "#767676",

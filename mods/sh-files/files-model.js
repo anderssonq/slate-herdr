@@ -190,7 +190,11 @@ export function requestOutside(request, { handled, now, root }) {
 // ---- Syntax colors of the Editor (AC-B2-FILES-2) ----
 // The theme name each syntax key reads; every other key reads foreground. A color under 4.5:1 on the card falls back to foreground.
 const SYNTAX_KEYS = ["keyword", "string", "comment", "function", "type", "number", "constant", "variable", "operator", "punctuation", "boolean", "string.escape"];
-const SYNTAX_SOURCE = { comment: "muted", keyword: "accent", string: "mark_4", number: "mark_2", constant: "mark_2", boolean: "mark_2", function: "mark_3", type: "mark_3" };
+const SYNTAX_SOURCE = {
+  comment: "code_comment", keyword: "code_keyword", string: "code_string", "string.escape": "code_keyword",
+  number: "code_number", constant: "code_number", boolean: "code_keyword", function: "code_number", type: "code_keyword",
+  variable: "code_number", operator: "code_comment",
+};
 
 const rgb = (color) => {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(typeof color === "string" ? color : "");

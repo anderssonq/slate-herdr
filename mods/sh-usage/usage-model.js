@@ -12,6 +12,13 @@ import { clamp100 } from "./usage-geom.js";
 
 const isLimits = (entry) => entry?.state === "ok" && entry.data.kind === "limits";
 
+// OpenCode's project-owned source can add sessions/prompts to the 7 d label. Upstream stats keep their old label.
+function readingOf(p, entry, now) {
+  const r = reading(p.key, entry, now);
+  const label = entry?.state === "ok" && entry.data.kind === "stats" && typeof entry.data.label === "string" ? entry.data.label : r.label;
+  return { ...r, label };
+}
+
 // One entry per window of a limits reading: the copied row view, the block (null once the reset has
 // passed or without a reading) and the window length.
 function windowsOf(key, entry, now) {
@@ -31,18 +38,19 @@ export function pillModel({ providers, view, now }) {
   const primary = providers[0];
   if (!primary) return { text: LABELS.title, label: "", mark: null, tip: EMPTY_NONE };
   const entry = view(primary.key);
-  const r = reading(primary.key, entry, now);
+  const r = readingOf(primary, entry, now);
   const worstBlock = worst(blocksOf(windowsOf(primary.key, entry, now)));
   const mark = worstBlock ? (worstBlock.level === "ok" ? "ok" : "tight") : null;
   const tip = [r.label ? `${primary.name}: ${r.text} (${r.label})` : `${primary.name}: ${r.text}`];
   if (worstBlock) tip.push(shortWords(worstBlock, now));
-  return { text: r.text, label: r.label, mark, tip: tip.join(". ") };
+  const text = primary.key === "opencode" && Number.isFinite(entry?.data?.fiveHour?.percent) ? `Δ 5h ${entry.data.fiveHour.percent}%` : r.text;
+  return { text, label: r.label, mark, tip: tip.join(". ") };
 }
 
 // ---------------- card ----------------
 
 function otherLine(key, entry, now) {
-  const r = reading(key, entry, now);
+  const r = readingOf({ key }, entry, now);
   return { label: r.label, percentText: r.text, resetText: entry?.state === "error" ? errorText(entry.error) : "", percent: null };
 }
 
@@ -159,7 +167,7 @@ function agentRow(p, entry, doc, now) {
 }
 
 function otherRow(p, entry, now) {
-  const r = reading(p.key, entry, now);
+  const r = readingOf(p, entry, now);
   return { key: p.key, name: p.name, icon: p.icon, tint: p.tint, text: r.text, label: r.label };
 }
 
