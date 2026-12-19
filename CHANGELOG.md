@@ -2,6 +2,22 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.4.0
+
+After an update, copy these mods: `sh-files`, `sh-usage` and `sh-rail`. Also copy `layouts/slate-herdr.json` and the two themes
+(`slate_herdr.json` and `slate_herdr_light.json`). `keys.json` does not change.
+
+### Added
+- Open a file in a standalone editor window, with the same preview, editing and save guards as the Files panel. Close and Escape ask
+  before you lose unsaved edits.
+- Brighter syntax colors and clearer text selection in both themes.
+- Usage reads current OpenCode versions, with the full stats (tokens, sessions, prompts, cost). The footer shows the change in the last
+  five hours as a share of the seven-day total.
+
+### Fixed
+- The side panel resizes only at the border between the work area and the panel. The sidebar and the rail no longer move, the rail
+  buttons are centered and there is no gap between the panel and the rail.
+
 ## 1.3.0
 
 After an update, copy these mods: `sh-side`, `sh-rail`, `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents`,
