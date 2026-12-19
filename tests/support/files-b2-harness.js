@@ -52,7 +52,7 @@ function listing(files, dirs, folder) {
 
 // Boots the module. Options: files (relative path -> text), dirs (relative empty folders), real, trash ("ok", "fail", "stuck"), remote,
 // shown (side panel visible with Files active), cwd (the focused terminal's folder, default the project folder).
-export async function boot({ files = {}, dirs = [], real = false, trash = "ok", remote = false, shown = true, cwd = null } = {}) {
+export async function boot({ files = {}, dirs = [], real = false, trash = "ok", remote = false, shown = true, cwd = null, fileWindow = null } = {}) {
   const k = await b2kit();
   const g = globalThis.__herdsidianStubs;
   if (!installed) {
@@ -123,6 +123,7 @@ export async function boot({ files = {}, dirs = [], real = false, trash = "ok", 
   cx.sleep = (ms) => new Promise((resolve) => { sleeps.push({ ms, resolve }); });
   cx.timer.every = (_ms, fn) => { ticks.push(fn); };
   const view = new Module();
+  if (fileWindow) k.state.props = { fileWindow: { root: proj, file: `${proj}/${fileWindow}` }, overlay: "test-file-window" };
   during(cx, (c) => view.init({}, c));
   await idle(k);
 

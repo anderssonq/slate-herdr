@@ -6,11 +6,11 @@
 import { View, div } from "gpui-kit";
 import { InputState, EditorState, ScrollHandle } from "gpui-base";
 import {
-  spaces, panes, focused, agents, shared, setShared, theme, notify, watchFolder, layout, props, checking, nextCommand, writeTextFile,
+  spaces, panes, focused, agents, shared, setShared, theme, notify, watchFolder, layout, props, checking, nextCommand, writeTextFile, closeOverlay,
 } from "herdr";
 import { isDark } from "./tokens.js";
-import { card, sectionStack, stateLine } from "./ui.js";
-import { locate, capEntries, ancestors, languageOf } from "./files-tree.js";
+import { Button, card, sectionStack, stateLine } from "./ui.js";
+import { locate, capEntries, ancestors, languageOf, relativeTo } from "./files-tree.js";
 import { relevant, DEBOUNCE_MS } from "./changes.js";
 import { panelState } from "./panel.js";
 import { pickAgent } from "./context.js";
@@ -35,6 +35,7 @@ import { drawRows, pickRow, treeHandlers, treeTitle } from "./files-tree-ctl.js"
 import { filesHeader, treeArea, treeButtons, newFileRow, stateView } from "./files-tree-view.js";
 import { previewButtons, previewCaption, previewBody, previewFooter } from "./files-preview-view.js";
 import { askCard, confirmCard, conflictCard, noticeLine, renameCard } from "./files-cards-view.js";
+import { fileWindowView } from "./file-window-view.js";
 
 const POLL_MS = 10000;
 const KEEP_MS = 60000;
@@ -48,9 +49,14 @@ const themeKey = (t) => `${t.canvas}|${t.foreground}`;
 export default class Module extends View {
   init(_props, cx) {
     // A popup copy of this mod (a right-click menu) draws the menu only: nothing is read, watched or timed.
-    this.popup = Boolean(props()?.menu);
+    const own = props();
+    this.popup = Boolean(own?.menu);
     if (this.popup) return;
-    this.worktrees = new WorktreeBar("mods/sh-files", cx);
+    // A window copy owns one fixed file. It shares the editor and Save below, but none of the tree's focus, watch or poll work.
+    this.fileWindow = own?.fileWindow ?? null;
+    this.overlay = own?.overlay ?? null;
+    this.dead = false;
+    this.worktrees = this.fileWindow ? null : new WorktreeBar("mods/sh-files", cx);
     this.context = null;
     this.tree = emptyTree();
     this.entries = new Map();
@@ -63,6 +69,7 @@ export default class Module extends View {
     this.dropClick = null;
     this.menuAt = null;
     this.treeFocus = cx.focus_handle();
+    if (this.fileWindow) this.windowFocus = cx.focus_handle();
     this.treeScroll = ScrollHandle.new();
     this.loading = false;
     this.dirty = false;
@@ -85,12 +92,28 @@ export default class Module extends View {
       ui.renameInput.on("submit", (_e, cx2) => { if (ui.owner) confirmRename(ui.owner, cx2); });
     }
     state.copies.add(this);
+    if (this.fileWindow) {
+      const { root, file } = this.fileWindow;
+      const relative = typeof root === "string" && root.startsWith("/") && typeof file === "string" && file.startsWith("/") ? relativeTo(root, file) : null;
+      const path = relative && !relative.includes("\0") && !relative.split("/").includes("..") ? relative : null;
+      this.context = { cwd: typeof root === "string" ? root : null, remote: false, key: `window:${file}` };
+      this.tree = path ? selectFile(this.tree, path) : this.tree;
+      if (!path) this.doc = { name: leafOf(String(file ?? "file")), loading: false, loaded: "", size: 0, edited: false, editing: false, conflict: null, state: null, model: null, error: "Cannot preview this file", guard: { ok: false, reason: "Invalid file path" }, themeKey: null, saving: false };
+      this.windowFocus.focus();
+      cx.timer.after(600, () => { if (!this.dead) this.windowFocus.focus(); });
+      if (!checking()) { tellUnsaved(); if (path) this.loadDoc(path, cx); this.listenCommands(cx); }
+      return;
+    }
     // A request found at start is never run: shared() is persisted.
     const found = shared(MENU_KEY);
     this.menuHandled = new Set(typeof found?.id === "string" ? [found.id] : []);
     cx.timer.every(POLL_MS, (cx2) => this.poll(cx2));
     if (checking()) return;
     tellUnsaved();
+    this.listenCommands(cx);
+  }
+
+  listenCommands(cx) {
     cx.spawn(async (cx2) => {
       // Another copy that changed what this one shows asks for a redraw.
       this.redraw = () => cx2.notify();
@@ -110,8 +133,10 @@ export default class Module extends View {
 
   // Herdr closes this copy: its open file stops counting for the others.
   async close() {
+    this.dead = true;
     state.copies.delete(this);
     this.redraw = null;
+    this.doc?.state?.release();
     this.doc = null;
     if (ui.owner === this) ui.owner = null;
     tellUnsaved();
@@ -170,7 +195,7 @@ export default class Module extends View {
   }
 
   current(context) {
-    return this.context === context;
+    return !this.dead && this.context === context;
   }
 
   watch(context, cx) {
@@ -441,6 +466,7 @@ export default class Module extends View {
       case "place": this.switchTo(intent.place, cx); break;
       case "reload": this.reload(cx); break;
       case "batch": intent.run(cx); break;
+      case "close-window": closeOverlay(this.overlay); break;
       default: break;
     }
   }
@@ -498,6 +524,22 @@ export default class Module extends View {
     if (pending?.type === "place") this.declined = pending.key;
     this.dropRequest();
     cx.notify();
+  }
+
+  // A native window has no Escape or close-veto of its own. Its own Close and Escape use the same unsaved question as the panel.
+  closeWindow(cx) {
+    const doc = this.doc;
+    if (doc?.saving) { ui.notice = BUSY; cx.notify(); return; }
+    const plan = leavePlan({ edited: Boolean(doc?.edited), intent: { type: "close-window" } });
+    if (plan.ask) this.asking = plan.pending;
+    else closeOverlay(this.overlay);
+    cx.notify();
+  }
+
+  windowKey(event, cx) {
+    if (event.key !== "escape") return;
+    cx.stop_propagation();
+    this.closeWindow(cx);
   }
 
   // ---- Edit and Save ----
@@ -718,6 +760,7 @@ export default class Module extends View {
   render(cx) {
     const t = theme(), dark = isDark(t);
     if (this.popup) return MenuPopup.render(t, dark, props(), cx);
+    if (this.fileWindow) return this.renderFileWindow(t, dark, cx);
     ui.owner = this;
     const place = this.place();
     this.space = place.space ?? null;
@@ -740,8 +783,33 @@ export default class Module extends View {
     return card(t, dark, header, ...cards, this.stack(t, dark, rows, shows.kind === "empty"));
   }
 
+  renderFileWindow(t, dark, cx) {
+    ui.owner = this;
+    this.retheme(t, cx);
+    const doc = this.doc;
+    const close = Button("files-window-close", t, { label: "Close", variant: "outline", size: "sm", tip: "Close window", onClick: (_e, cx2) => this.closeWindow(cx2) });
+    return fileWindowView(t, {
+      name: doc?.name ?? "File", path: this.fileWindow.file, focus: this.windowFocus, onKey: (e, cx2) => this.windowKey(e, cx2),
+      buttons: [...(doc?.state ? this.previewControls(t) : []), close], cards: this.cards(t, dark, true), body: this.previewSection(t, dark),
+    });
+  }
+
+  previewControls(t) {
+    const doc = this.doc;
+    return previewButtons(t, {
+      onCopy: (_e, cx) => this.copy(cx),
+      onSend: (_e, cx) => this.send(cx),
+      sendReason: this.plan().reason ?? null,
+      onEdit: (_e, cx) => this.toggleEdit(cx),
+      editing: doc.editing,
+      editReason: doc.loading ? "Loading…" : doc.guard?.ok ? null : doc.guard?.reason ?? "This file cannot be edited",
+      onSave: (_e, cx) => this.save(cx),
+      edited: doc.edited,
+    });
+  }
+
   // The questions and notices of the card; they are drawn whatever the sections show (R37).
-  cards(t, dark) {
+  cards(t, dark, standalone = false) {
     const doc = this.doc, out = [];
     const words = [ui.notice, state.working].filter(Boolean).join("\n");
     if (words) out.push(noticeLine(t, words));
@@ -749,6 +817,7 @@ export default class Module extends View {
     if (this.asking) {
       out.push(askCard(t, dark, { name: (this.asking.doc ?? doc)?.name ?? "", onSave: (_e, cx) => this.askSave(cx), onDiscard: (_e, cx) => this.askDiscard(cx), onCancel: (_e, cx) => this.askCancel(cx) }));
     }
+    if (standalone) return out;
     if (ui.confirm) {
       out.push(confirmCard(t, dark, {
         ...deleteWords(ui.confirm),
@@ -785,16 +854,7 @@ export default class Module extends View {
       onToggle: () => this.writeSections(toggleCollapsed(drawn(), id)),
       onMax: () => this.writeSections(toggleMax(drawn(), id, SPEC)),
     });
-    const buttons = doc ? [previewCaption(t, doc.edited), ...previewButtons(t, {
-      onCopy: (_e, cx) => this.copy(cx),
-      onSend: (_e, cx) => this.send(cx),
-      sendReason: this.plan().reason ?? null,
-      onEdit: (_e, cx) => this.toggleEdit(cx),
-      editing: doc.editing,
-      editReason: doc.loading ? "Loading…" : doc.guard?.ok ? null : doc.guard?.reason ?? "This file cannot be edited",
-      onSave: (_e, cx) => this.save(cx),
-      edited: doc.edited,
-    })] : [];
+    const buttons = doc ? [previewCaption(t, doc.edited), ...this.previewControls(t)] : [];
     return sectionStack(t, {
       module: "files",
       state: foldEmpty(this.sections(), still),

@@ -170,6 +170,7 @@ herdr-app status                          # errors empty
 - Copy and Paste use the macOS clipboard (shared with Finder) and replace what it holds.
 - ⌘Z with the focus in the tree takes back the last move, rename or Trash for 5 minutes. Duplicate, Paste, New file and New folder cannot be undone. A moved file that another program replaced is not taken back. The record is in memory: a restart or a mod reload forgets it.
 - Delete runs `/usr/bin/trash -s -v`: the printed place is how the undo finds the item. Nothing is deleted for good.
+- Right-click a file, then "Open in new Slate window", opens a native Herdr dialog (not another OS window) with the same `sh-files` mod in its `fileWindow` role and the same dimmed backdrop as Settings. It is modal, so a press beside it does not close it. The root and relative file stay fixed: no tree, worktree, focus following, watch or poll. Preview/Edit, native lexical syntax colors, Copy, Send and compare-and-swap Save are the same code as the panel. Close and Escape ask about unsaved edits. A layout switch destroys windows without a close veto, so an unwritten draft is not protected there. There is no JavaScript LSP provider API; the colors are syntax highlighting, not LSP semantic tokens.
 - Install: copy `mods/sh-files`, `sh-search`, `sh-changes` and `sh-git`, then move the old `sh-files/file.svg` and `folder.svg` of the app home to the Trash. `keys.json` does not change.
 
 ## 13. Changes, Wave D2a (R117 to R122)
