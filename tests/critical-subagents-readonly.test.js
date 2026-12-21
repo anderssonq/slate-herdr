@@ -561,7 +561,7 @@ async function runFlows() {
   const tree0 = fx.tree();
   const w = await stage({ fx, deps: d, modules: SIX, active: "subagents", hidden: false, start: BASE });
   try {
-  // Finished is open and Steps is collapsed, so a press on a row writes the record once.
+  // Finished is open, so its rows can be pressed. A press on a section header writes the record.
   w.state.shared[SECTIONS_KEY] = { v: 1, sizes: {}, collapsed: ["steps"], hidden: [], max: null, before: null, epoch: 0 };
   const stores = [];
   if (globalThis.localStorage?.setItem && !globalThis.localStorage.__readonlyRecording) {
@@ -587,13 +587,17 @@ async function runFlows() {
   const drew = (text) => () => m.texts().some((t) => t.includes(text))
     || w.k.walk(m.tree).some((n) => n.kind === "text-view" && n.arg.markdown.includes(text));
 
+  // Out of the detail, back to the lists.
+  const back = async () => { m.click(m.byId("sub-back")); await w.idle(); m.draw(); };
+
   log.listed = await until(w, m, () => JSON.stringify(keysOf(m)) === JSON.stringify([ID.w1, ID.w2, ID.w3, ID.w4].sort()));
   log.railBaseline = await until(w, r, () => badgeOf(r) === "1");
-  // Steps of the working one (a step text), closed with a second press.
+  // Finished closed and opened again by its header: the two writes of the record.
+  for (let i = 0; i < 2; i++) { m.click(m.byId("finished")); await w.idle(); m.draw(); }
+  // Steps of the working one (a step text), closed with Back.
   m.press("sub-working", ID.w1);
   log.step = await until(w, m, drew(MARK.input));
-  m.press("sub-working", ID.w1);
-  await w.idle();
+  await back();
   // The finished one with a handback: result, an explicit copy, open transcript, and an open that fails.
   m.press("sub-finished", ID.w2);
   log.result = await until(w, m, drew(MARK.handback));
@@ -606,13 +610,15 @@ async function runFlows() {
   await w.idle();
   log.gone = await until(w, m, () => drew("The transcript file is gone")() || w.toasts.some((t) => JSON.stringify(t).includes("The transcript file is gone")), 12);
   d.openResult = { code: 0, stdout: "", stderr: "" };
+  await back();
   // The one that ends in plain text, and the stopped one.
   m.press("sub-finished", ID.w3);
   log.last = await until(w, m, drew(MARK.last));
+  await back();
   m.press("sub-finished", ID.w4);
   await w.idle();
-  m.press("sub-finished", ID.w4);
-  await w.idle();
+  m.draw();
+  await back();
   const treeMid = fx.tree();
   const toastsBefore = w.toasts.length;
   // One subagent of the focused pane ends: the rail posts its notice.
@@ -662,7 +668,7 @@ test("AC-SUB-18 no transcript text (tool input, tool output, text block, handbac
 
 test("AC-SUB-18 the only shared write is the module record under its key, with ids and numbers only; the rail writes no shared key", async () => {
   const e = await flows();
-  assert.ok(e.sets.length >= 1, "a press on a row wrote the record");
+  assert.ok(e.sets.length >= 1, "a press on a section header wrote the record");
   const strings = (v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []);
   for (const [key, value] of e.sets) {
     assert.equal(key, SECTIONS_KEY);

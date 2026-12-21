@@ -28,16 +28,16 @@ const { default: Subagents } = await import("../mods/sh-subagents/main.js");
 const row = (id, kind) => ({ id, state: kind, type: "worker", description: `Task ${id}`, depth: 0, parent: null, known: true, size: 0, activityMs: 1, bornMs: 1 });
 const openIn = (rows, stored, selected = null) => {
   const view = new Subagents();
-  Object.assign(view, { selected, details: {}, showAll: false, note: null, snap: { kind: "ok", rows, session: { cwd: "/w" }, provider: { name: "Claude" } } });
+  Object.assign(view, { selected, details: {}, note: null, snap: { kind: "ok", rows, session: { cwd: "/w" }, provider: { name: "Claude" } } });
   view.state = () => ({ snap: view.snap });
   const { sections } = view.model(Date.now(), stored);
-  return ["working", "finished", "steps"].filter((id) => !sections.collapsed.includes(id));
+  return ["working", "finished"].filter((id) => !sections.collapsed.includes(id));
 };
 
-test("Subagents: Working, Finished and Steps are folded while they have nothing, and open as they were left", () => {
+test("Subagents: Working and Finished are folded while they have nothing, and open as they were left", () => {
   const all = record("subagents")["slate-herdr.sections.subagents"], closed = { ...all, collapsed: ["finished"] };
   assert.deepEqual(openIn([row("a", "finished")], all), ["finished"]);
   assert.deepEqual(openIn([row("a", "working")], all), ["working"]);
-  assert.deepEqual(openIn([row("a", "working"), row("b", "finished")], all, "a"), ["working", "finished", "steps"]);
+  assert.deepEqual(openIn([row("a", "working"), row("b", "finished")], all, "a"), ["working", "finished"]);
   assert.deepEqual(openIn([row("a", "working"), row("b", "finished")], closed), ["working"], "closed by the person");
 });

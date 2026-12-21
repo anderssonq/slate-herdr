@@ -1,4 +1,4 @@
-// Subagents module of Slate Herdr: the subagents of the focused pane's agent session, Working and Finished, and the steps and the result
+// Subagents module of Slate Herdr: the subagents of the focused pane's agent session, Working and Finished, and the result or the steps
 // of the one pressed (AC-SUB-1 to 21). It only reads: the session and the transcripts of the agent (what the adapter in subagents-claude.js
 // reads), never a write. The one shared key is the sections record (ids and numbers, ADR-0008).
 // Render reads nothing from the host and starts work with cx.spawn. Every host call goes through one chain, so one call is in flight; a
@@ -9,19 +9,20 @@ import { theme, focused, spaces, panes, terminals, layout, shared, setShared, wi
 import { panelState } from "./panel.js";
 import { isDark } from "./tokens.js";
 import { card, moduleHeader, stateLine, sectionStack } from "./ui.js";
-import { fullProps } from "./full.js";
-import { readSections, sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
+import { fullOn, fullProps } from "./full.js";
+import { sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
 import { WORDS, oneLine, countWorking, readSnapshot, followTarget, targetKind } from "./subagents.js";
-import { SPEC, specWith, selectRow, sectionsOf, queueOf, delayOf, detailFor, afterRead, resultOf, signature } from "./subagents-model.js";
+import { SPEC, specWith, storedSections, sectionsOf, queueOf, delayOf, detailFor, afterRead, resultOf, signature } from "./subagents-model.js";
 import { deps, copyResult, openTranscript } from "./subagents-host.js";
 import { listRows, listView } from "./subagents-list-view.js";
-import { stepsModel, stepsView } from "./subagents-steps-view.js";
+import { detailModel, detailPane, wideView } from "./subagents-detail-view.js";
 
 const KEY = sectionsKey("subagents");
-// The sections with nothing in them: no subagent of that kind, or none selected.
-const emptyOf = (rows, selected) => {
+const NOTHING_PICKED = { selected: null, note: null, tab: null, failedOnly: false, step: null };
+// The sections with nothing in them: no subagent of that kind.
+const emptyOf = (rows) => {
   const { working, finished } = sectionsOf(rows);
-  return [!working.length && "working", !finished.length && "finished", !rows.some((r) => r.id === selected) && "steps"].filter(Boolean);
+  return [!working.length && "working", !finished.length && "finished"].filter(Boolean);
 };
 // A section is drawn open when it is neither collapsed nor hidden (the rule of panelsOf).
 const isOpen = (state, id) => !state.collapsed.includes(id) && !state.hidden.includes(id);
@@ -38,9 +39,7 @@ export default class Module extends View {
     this.snap = null;
     this.details = {};
     this.key = null;
-    this.selected = null;
-    this.showAll = false;
-    this.note = null;
+    Object.assign(this, NOTHING_PICKED);
     this.sig = "";
     this.missed = false;
     cx.spawn(async (cx) => {
@@ -65,7 +64,7 @@ export default class Module extends View {
   }
 
   sections() {
-    return readSections(shared(KEY), SPEC);
+    return storedSections(shared(KEY));
   }
 
   // ---- the pane followed (AC-SUB-5) ----
@@ -88,9 +87,7 @@ export default class Module extends View {
     this.snap = null;
     this.details = {};
     this.key = null;
-    this.selected = null;
-    this.showAll = false;
-    this.note = null;
+    Object.assign(this, NOTHING_PICKED);
   }
 
   // ---- reading ----
@@ -125,14 +122,14 @@ export default class Module extends View {
       if (!this.snap) this.snap = { kind: "words", words: WORDS.BAD_FORMAT, key: null };
       return;
     }
-    if (snap.kind === "ok" && snap.key !== this.key) Object.assign(this, { details: {}, selected: null, showAll: false, note: null, key: snap.key });
+    if (snap.kind === "ok" && snap.key !== this.key) Object.assign(this, { details: {}, ...NOTHING_PICKED, key: snap.key });
     this.snap = snap;
   }
 
   // The read queue (SUB.1 (h)), one transcript at a time.
   async readSteps(snap, live) {
     const rows = new Map(snap.rows.map((r) => [r.id, r]));
-    const queue = queueOf({ rows: snap.rows, details: this.details, selected: this.selected, finishedOpen: isOpen(endEmptyMax(this.sections(), emptyOf(snap.rows, this.selected)), "finished") });
+    const queue = queueOf({ rows: snap.rows, details: this.details, selected: this.selected, finishedOpen: isOpen(endEmptyMax(this.sections(), emptyOf(snap.rows)), "finished") });
     for (const id of queue) {
       const row = rows.get(id);
       const file = snap.provider.transcriptFile(snap.dir, id);
@@ -170,30 +167,49 @@ export default class Module extends View {
     const marked = (list) => list.map((r) => ({ ...r, selected: r.id === this.selected }));
     const views = (list) => listRows(marked(list), this.details, now);
     const picked = snap.rows.find((r) => r.id === this.selected) ?? null;
-    const sections = foldEmpty(stored, emptyOf(snap.rows, this.selected));
+    const wide = fullOn();
+    const lists = wide || !picked; // in the narrow panel the detail takes the place of the lists
+    const sections = foldEmpty(stored, emptyOf(snap.rows));
     const folder = oneLine(String(snap.session.cwd ?? "").split("/").filter(Boolean).pop() ?? "");
     const version = oneLine(snap.session.version);
     return {
       words: null,
+      lists,
+      detail: wide || picked ? detailModel(picked, picked && views([picked])[0], picked && this.details[picked.id], now, { ...this.asked(), cwd: snap.session.cwd }) : null,
       context: [version ? `${snap.provider.name} ${version}` : snap.provider.name, folder].filter(Boolean).join(" · "),
-      spec: specWith({ working: countWorking(parts.working), finished: parts.finished.length, selected: picked ? views([picked])[0].title : undefined }),
-      working: views(parts.working),
-      finished: isOpen(sections, "finished") ? views(parts.finished) : null,
-      steps: isOpen(sections, "steps") ? stepsModel(picked, picked && this.details[picked.id], now, { all: this.showAll, note: this.note }) : null,
+      spec: specWith({ working: countWorking(parts.working), finished: parts.finished.length }),
+      working: lists ? views(parts.working) : null,
+      finished: lists && isOpen(sections, "finished") ? views(parts.finished) : null,
       sections,
     };
   }
 
+  // What the person chose in the detail.
+  asked() {
+    const { tab, failedOnly, step, note } = this;
+    return { tab, failedOnly, step, note };
+  }
+
   // ---- presses ----
 
-  // A press on a row: select it and open Steps, or clear it and close Steps (AC-SUB-7). The record is written only when it is a new object.
+  // A press on a row shows its detail (AC-SUB-7). No section moves, so nothing is stored.
   pick(key, cx) {
-    if (!this.snap?.rows?.some((r) => r.id === key)) return;
-    const next = selectRow({ selected: this.selected, sections: this.sections() }, key);
-    Object.assign(this, { selected: next.selected, showAll: false, note: null });
-    if (next.changed) setShared(KEY, next.sections);
-    cx.notify();
+    const row = this.snap?.rows?.find((r) => r.id === key);
+    if (!row || key === this.selected) return;
+    // The tab is chosen here, once: a subagent that ends while its steps are read does not change it.
+    this.showSteps({ ...NOTHING_PICKED, selected: key, tab: row.state === "working" ? "steps" : "result" }, cx);
     cx.spawn((c) => this.ask(c));
+  }
+
+  set(change, cx) {
+    Object.assign(this, change);
+    cx.notify();
+  }
+
+  // Other steps in the list: a new handle starts at the newest one.
+  showSteps(change, cx) {
+    this.handles.steps = VirtualListScrollHandle.new();
+    this.set(change, cx);
   }
 
   copy(cx) {
@@ -215,14 +231,9 @@ export default class Module extends View {
     }));
   }
 
-  toggleAll(cx) {
-    this.showAll = !this.showAll;
-    cx.notify();
-  }
-
   // The record as it is drawn: without a maximize of a section that is empty.
   drawn() {
-    return endEmptyMax(this.sections(), emptyOf(this.snap?.rows ?? [], this.selected));
+    return endEmptyMax(this.sections(), emptyOf(this.snap?.rows ?? []));
   }
 
   // A press on a section header collapses it, a double press maximizes it. Opening Finished starts a cycle that reads its rows.
@@ -239,21 +250,31 @@ export default class Module extends View {
 
   // ---- render ----
 
-  body(t, dark, m) {
+  detail(t, m) {
+    return detailPane(t, m.detail, {
+      copy: (_e, c) => this.copy(c), open: (_e, c) => this.openFile(c),
+      tab: (tab, c) => this.set({ tab, step: null }, c),
+      failed: (_e, c) => this.showSteps({ failedOnly: !this.failedOnly, step: null }, c),
+      step: (key, c) => this.set({ step: this.step === key ? null : key }, c),
+      back: m.lists ? null : (_e, c) => this.set(NOTHING_PICKED, c),
+    }, this.handles.steps);
+  }
+
+  body(t, m) {
     if (m.words) return stateLine(t, m.words);
+    if (!m.lists) return this.detail(t, m);
     const open = (id) => isOpen(m.sections, id);
     const onItem = (key, c) => this.pick(key, c);
     const bodies = {
       working: open("working") ? listView(t, { id: "sub-working", rows: m.working, handle: this.handles.working, onItem }) : null,
       finished: m.finished && open("finished") ? listView(t, { id: "sub-finished", rows: m.finished, handle: this.handles.finished, onItem }) : null,
-      steps: m.steps && open("steps")
-        ? stepsView(t, dark, m.steps, { copy: (_e, c) => this.copy(c), open: (_e, c) => this.openFile(c), all: (_e, c) => this.toggleAll(c) }, this.handles.steps) : null,
     };
-    return sectionStack(t, {
+    const stack = sectionStack(t, {
       module: "subagents", state: m.sections, spec: m.spec, bodies,
-      headers: { working: this.sectionHeader("working"), finished: this.sectionHeader("finished"), steps: this.sectionHeader("steps") },
+      headers: { working: this.sectionHeader("working"), finished: this.sectionHeader("finished") },
       onResize: (sizes) => setShared(KEY, applyResize(this.drawn(), SPEC, sizes, m.sections.empty)),
     });
+    return m.detail ? wideView(t, stack, this.detail(t, m)) : stack;
   }
 
   render(cx) {
@@ -266,6 +287,6 @@ export default class Module extends View {
     if ((changed || appeared) && this.canRead()) cx.spawn((c) => this.ask(c));
     const m = this.model(Date.now(), this.sections());
     this.sig = signature(m);
-    return card(t, dark, moduleHeader(t, { name: "Subagents", context: m.context, full: fullProps() }), this.body(t, dark, m)).id("subagents");
+    return card(t, dark, moduleHeader(t, { name: "Subagents", context: m.context, full: fullProps() }), this.body(t, m)).id("subagents");
   }
 }

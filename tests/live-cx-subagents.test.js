@@ -3,13 +3,13 @@
 // Every handler runs through during() (the kit does it); a cx kept after its call throws ("stale context").
 //
 // CONTRACT these tests rely on (plan SUB.1 (k)-(o), SUB.2):
-//   lists          v_virtual_list ids "sub-working", "sub-finished" (Finished starts collapsed) and "sub-steps" (drawn only while Steps is open);
+//   lists          v_virtual_list ids "sub-working", "sub-finished" (Finished starts collapsed) and "sub-steps" (the Steps tab of the detail);
 //                  a press is on_item_click(key, cx) of the list; the keys are read from the drawn list, never written here.
-//   section header an element whose id is the section id ("working", "finished", "steps"); its text is the title: "Working · 2",
-//                  "Finished · 1", "Steps" and "Steps · <description>" while a subagent is selected.
-//   steps          buttons "sub-copy" (Copy result) and "sub-open" (Open transcript), "sub-result" (the result box, one Markdown TextView),
-//                  "sub-result-all" (Show all / Show less). Header buttons come from lib/ui.js (id "full-width").
-//   one shared key slate-herdr.sections.subagents, written once per press that changes it (ensureOpen / toggleCollapsed).
+//   section header an element whose id is the section id ("working", "finished"); its text is the title: "Working · 2", "Finished · 1".
+//   detail         a press on a row shows it in place of the lists; "sub-back" goes back; tabs "sub-tab-result" and "sub-tab-steps".
+//                  Buttons "sub-copy" (Copy result) and "sub-open" (Open transcript), "sub-result" (the whole result, one Markdown TextView).
+//                  Header buttons come from lib/ui.js (id "full-width").
+//   one shared key slate-herdr.sections.subagents, written once per press on a section header; a press on a row writes nothing.
 //   cx.notify()    asked once per cycle at most, and only when the drawn model changed (C4).
 import { test as nodeTest } from "node:test";
 import assert from "node:assert/strict";
@@ -100,7 +100,7 @@ const WORDS = {
   noSession: "Can't find this agent's session",
   badFormat: "This version of Claude Code writes a format I can't read",
 };
-const SECTION_IDS = ["working", "finished", "steps"];
+const SECTION_IDS = ["working", "finished"];
 
 // ---- AC-SUB-4: each row of the table of section 5 draws its words and nothing else in the body ----
 
@@ -271,7 +271,7 @@ test("R170: the subagents folder is found by session id when the slug folder is 
   await until(m, () => hasLike(m, /Found by session id/), "the row found by session id");
 });
 
-test("AC-SUB-7: a press on a row opens Steps with it, follows it live, and a second press closes Steps (one shared write each)", async (t) => {
+test("AC-SUB-7: a press on a row shows its detail in place of the lists, follows it live, and Back returns to them (no shared write)", async (t) => {
   const me = world();
   me.agent("T1");
   const sa = me.sub("T1", "a1", { description: "Alpha task", lines: [assistant({ id: "m1", at: me.start - 9000, usage: [1, 1, 1, 1], content: [toolUse("tu1", "Read", { file_path: "/fakehome/a.txt" })] })] });
@@ -279,34 +279,29 @@ test("AC-SUB-7: a press on a row opens Steps with it, follows it live, and a sec
   const w = await me.go(t);
   const m = await open(w);
   await until(m, () => m.keys("sub-working").length === 2, "two Working rows");
-  assert.equal(m.list("sub-steps"), null, "Steps is collapsed until a row is pressed");
-  assert.ok(has(m, "Steps"));
-  const alpha = keyShowing(m, "sub-working", "Alpha task");
-  m.press("sub-working", alpha);
+  assert.equal(m.byId("sub-back"), null, "no detail until a row is pressed");
+  m.press("sub-working", keyShowing(m, "sub-working", "Alpha task"));
   await w.idle();
   m.draw();
-  assert.equal(sectionWrites(w).length, 1, "one shared write opens Steps");
-  assert.ok(has(m, "Steps · Alpha task"), "the title names the subagent");
+  assert.equal(m.list("sub-working"), null, "the detail takes the place of the lists");
+  for (const id of SECTION_IDS) assert.equal(m.byId(id), null);
+  assert.ok(has(m, "Alpha task"), "the title names the subagent");
   await until(m, () => m.list("sub-steps")?.keys.length === 1, "its one step, with no tick");
   assert.ok(m.texts(m.list("sub-steps")).some((s) => s.includes("Read")));
   // New bytes show without a press.
   w.fx.append(sa.logFile, assistant({ id: "m2", at: REAL(), usage: [1, 1, 1, 1], content: [toolUse("tu2", "Grep", { pattern: "needle" })] }));
   await tick(w);
   await until(m, () => m.list("sub-steps")?.keys.length === 2, "the new step");
-  assert.equal(sectionWrites(w).length, 1, "following it writes nothing");
-  // Another row: the selection moves, Steps stays open, nothing is written.
-  m.press("sub-working", keyShowing(m, "sub-working", "Beta task"));
-  await w.idle();
-  m.draw();
-  assert.ok(has(m, "Steps · Beta task"));
-  assert.equal(sectionWrites(w).length, 1, "a press that changes no section state writes nothing (the same object is not stored)");
-  // A second press on the selected row closes Steps.
-  m.press("sub-working", keyShowing(m, "sub-working", "Beta task"));
-  await w.idle();
-  m.draw();
+  await back(w, m);
   assert.equal(m.list("sub-steps"), null, "Steps is closed");
-  assert.ok(!hasLike(m, /^Steps · /));
-  assert.equal(sectionWrites(w).length, 2);
+  assert.equal(m.keys("sub-working").length, 2, "both rows again");
+  // Another row: its own detail, nothing of the first one.
+  m.press("sub-working", keyShowing(m, "sub-working", "Beta task"));
+  await w.idle();
+  m.draw();
+  assert.ok(has(m, "Beta task") && !has(m, "Alpha task"));
+  assert.ok(has(m, "No steps yet"));
+  assert.equal(sectionWrites(w).length, 0, "no press of these moves a section");
 });
 
 // ---- Result, tokens, actions (AC-SUB-11, 13, 14) ----
@@ -326,10 +321,16 @@ async function openFinished(w, m, text) {
   await until(m, () => m.list("sub-finished") !== null, "the Finished list after opening it");
   m.press("sub-finished", keyShowing(m, "sub-finished", text));
   await w.idle();
-  await until(m, () => m.list("sub-steps") !== null, "Steps");
+  await until(m, () => m.byId("sub-tab-result") !== null, "the detail");
+}
+async function back(w, m) {
+  m.click(m.byId("sub-back"));
+  await w.idle();
+  m.draw();
+  assert.equal(m.byId("sub-back"), null, "the detail is closed");
 }
 
-test("AC-SUB-11: a Finished subagent shows its last handback, 12 lines at most before Show all, then every line and Show less", async (t) => {
+test("AC-SUB-11: a Finished subagent shows its last handback, whole", async (t) => {
   const me = world();
   me.agent("T1");
   finishedWithResult(me, hundred(40));
@@ -337,20 +338,8 @@ test("AC-SUB-11: a Finished subagent shows its last handback, 12 lines at most b
   const m = await open(w);
   await until(m, () => has(m, "Finished · 1"), "the Finished title");
   await openFinished(w, m, "Write the summary");
-  const joined = () => resultLines(m).join("\n");
-  assert.ok(/result line 12\b/.test(joined()), "line 12 is shown");
-  assert.ok(!/result line 13\b/.test(joined()), "line 13 is not shown before Show all");
-  assert.ok(!joined().includes("earlier handback"), "only the last handback");
-  assert.ok(has(m, "Show all"));
-  m.click(m.byId("sub-result-all"));
-  await w.idle();
-  m.draw();
-  assert.ok(/result line 40\b/.test(joined()), "every line after Show all");
-  assert.ok(has(m, "Show less"));
-  m.click(m.byId("sub-result-all"));
-  await w.idle();
-  m.draw();
-  assert.ok(!/result line 13\b/.test(joined()), "Show less cuts it again");
+  await until(m, () => m.byId("sub-result") !== null, "the result");
+  assert.deepEqual(resultLines(m).map((l) => l.trimEnd()), hundred(40).split("\n"), "every line, and only the last handback");
 });
 
 test("AC-SUB-11: with no handback the last text block is the result", async (t) => {
@@ -374,6 +363,9 @@ test("AC-SUB-11: a Working subagent with an earlier handback shows no result", a
   m.press("sub-working", keyShowing(m, "sub-working", "Handed back once"));
   await w.idle();
   m.draw();
+  m.click(m.byId("sub-tab-result"));
+  await w.idle();
+  m.draw();
   assert.ok(!m.texts().join("\n").includes("a handback that is not the end"), "the handback is not drawn");
   assert.ok(has(m, "No result yet"));
 });
@@ -389,10 +381,12 @@ test("AC-SUB-11 (C9): Stopped and Interrupted say why there is no result", async
   await openFinished(w, m, "Stopped one");
   assert.ok(has(m, "No result: this subagent was stopped"));
   assert.ok(!m.texts().join("\n").includes("hidden words"));
+  await back(w, m);
   m.press("sub-finished", keyShowing(m, "sub-finished", "Interrupted one"));
   await w.idle();
   m.draw();
   assert.ok(has(m, "No result: this subagent was interrupted"));
+  await back(w, m);
   const rows = m.keys("sub-finished").map((k) => rowText(m, "sub-finished", k));
   assert.ok(rows.some((r) => r.includes("Stopped")), "each row says its word");
   assert.ok(rows.some((r) => r.includes("Interrupted")));
@@ -572,14 +566,26 @@ test("AC-SUB-21: every control has a label or a tooltip, state is a shape plus a
   const w = await me.go(t);
   const m = await open(w);
   await until(m, () => m.list("sub-working") !== null, "the list");
+  const inks = [];
+  const check = () => {
+    for (const node of w.k.walk(m.tree)) {
+      inks.push(...node.calls.filter(([name]) => ["text_color", "bg", "border_color"].includes(name)).map(([, [v]]) => v).filter((v) => typeof v === "string"));
+      if (!node.onClick && !node.calls.some(([n]) => n === "on_item_click")) continue;
+      const words = w.k.texts(node).join("").trim();
+      const tip = node.calls.some(([n, [v]]) => (n === "tooltip" || n === "accessibility_label") && typeof v === "string" && v.trim());
+      assert.ok(words || tip, `a control with no label and no tooltip: ${node.nodeId ?? node.kind}`);
+    }
+  };
   await openFinished(w, m, "Finished one");
   m.draw();
-  for (const node of w.k.walk(m.tree)) {
-    if (!node.onClick && !node.calls.some(([n]) => n === "on_item_click")) continue;
-    const words = w.k.texts(node).join("").trim();
-    const tip = node.calls.some(([n, [v]]) => (n === "tooltip" || n === "accessibility_label") && typeof v === "string" && v.trim());
-    assert.ok(words || tip, `a control with no label and no tooltip: ${node.nodeId ?? node.kind}`);
-  }
+  check();
+  assert.ok(m.texts().some((s) => s.startsWith("Finished · ")), "the detail says the state in words");
+  m.click(m.byId("sub-tab-steps"));
+  await w.idle();
+  m.draw();
+  check();
+  await back(w, m);
+  check();
   const shapes = (list, key) => w.k.walk(m.row(list, key)).filter((n) => n.kind === "svg").map((n) => String(n.arg));
   assert.ok(shapes("sub-working", keyShowing(m, "sub-working", "Working one")).some((p) => p.endsWith("working.svg")));
   const all = m.keys("sub-finished").map((k) => [rowText(m, "sub-finished", k), shapes("sub-finished", k)]);
@@ -588,7 +594,6 @@ test("AC-SUB-21: every control has a label or a tooltip, state is a shape plus a
   assert.ok(shapeOf("Stopped one").some((p) => p.endsWith("close.svg")), "Stopped: close");
   assert.ok(shapeOf("Interrupted one").some((p) => p.endsWith("blocked.svg")), "Interrupted: blocked");
   for (const word of ["Working", "Finished", "Stopped", "Interrupted"]) assert.ok(m.texts().some((s) => s.includes(word)), `the word ${word} is drawn`);
-  const inks = w.k.walk(m.tree).flatMap((n) => n.calls.filter(([name]) => ["text_color", "bg", "border_color"].includes(name)).map(([, [v]]) => v)).filter((v) => typeof v === "string");
   assert.ok(inks.every((v) => !/(^|[:_])(success|danger|error|warning|green|red|yellow|orange|blue|info|positive|negative)($|_)/i.test(v)), `a status color is used: ${[...new Set(inks)].join(", ")}`);
 });
 
@@ -637,8 +642,8 @@ for (const [name, spoil, mend] of [
     mend(me);
     await tick(w);
     await w.idle();
-    await until(m, () => m.list("sub-working") !== null, "the list again");
-    assert.ok(has(m, "Steps · Alpha task"), "the selection is kept");
+    await until(m, () => m.list("sub-steps") !== null, "the detail again");
+    assert.ok(has(m, "Alpha task") && m.byId("sub-back") !== null, "the selection is kept");
     assert.equal(m.list("sub-steps")?.keys.length, 1, "Steps is still open with its step");
     assert.equal(fromStart(me.d).length, 1, "the transcript was not read again from byte 0");
     assert.equal(sectionWrites(w).length, writes, "no shared write came out of a bad cycle");

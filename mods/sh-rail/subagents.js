@@ -25,9 +25,14 @@ export const WORDS = {
   FROM_UNKNOWN: "from another subagent",
   COPY_RESULT: "Copy result",
   OPEN_TRANSCRIPT: "Open transcript",
-  SHOW_ALL: "Show all",
-  SHOW_LESS: "Show less",
+  BACK: "Back to the list",
   FAILED: "failed",
+  RUNNING: "running",
+  RESULT: "Result",
+  steps: (n) => `Steps · ${n}`,
+  onlyFailed: (n) => `Only failed · ${n}`,
+  NO_STEPS_YET: "No steps yet",
+  NO_STEPS: "This subagent took no step",
   TOKENS_TIP: "Input, cache writes and output. Cache reads (<n>) are not counted.",
   tokensTip: (n) => `Input, cache writes and output. Cache reads (${n}) are not counted.`,
   COPIED: "Result copied",
@@ -137,6 +142,8 @@ export function rowsOf(items, session, now) {
     if (state !== "stopped" && ended) state = "finished";
     // R171 (3), R174 (2): with no end record, or an end the transcript grew past, a finished meta whose transcript is newer by more than 2 s is a revive, when that transcript is after the process start.
     if (state === "finished" && !ended && isTime(it.metaMs) && isTime(it.logMs) && isTime(startedAt) && it.logMs - it.metaMs > REVIVE_MS && it.logMs > startedAt) state = "working";
+    // Cancelled by its parent: the files say nothing but the mark at the end of the transcript.
+    if (state === "working" && it.cut === true) state = "stopped";
     const quiet = state === "working" && isTime(now) && isTime(activityMs) && now - activityMs >= QUIET_MS;
     return {
       id: it?.id,
