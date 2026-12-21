@@ -1,12 +1,12 @@
 // AC-SUB-11 / C9 / R167 / S5: the result of a subagent.
 //   - resultOf(row, detail): for a Finished one, the last SubagentHandback message, else the last text block; for any other state no
 //     text and a reason in words ("No result yet", "No result: this subagent was stopped", "No result: this subagent was interrupted")
-//   - resultView(text, all): 12 lines, then "Show all" (`more`)
+//   - resultMarkdown(text): the whole result
 // Details are built through the real applyChunk of lib/subagents-claude.js, from records as parseChunk gives them (plan SUB.2).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyDetail, applyChunk } from "../lib/subagents-claude.js";
-import { resultOf, resultView } from "../mods/sh-subagents/subagents-model.js";
+import { resultOf, resultMarkdown } from "../mods/sh-subagents/subagents-model.js";
 
 const T0 = 1_800_000_000_000;
 const stamp = (ms) => new Date(ms).toISOString();
@@ -120,32 +120,10 @@ test("R177 m1 a result that was read is shown even when the rest is not read yet
   assert.equal(resultOf(row("finished", { size: 500 }), d).text, "the answer");
 });
 
-// ---- 12 lines, then "Show all" ----
+// ---- the whole result ----
 
-const lines = (count) => Array.from({ length: count }, (_, i) => `line ${i + 1}`);
-
-test("AC-SUB-11 a result of 40 lines shows 12 and offers Show all", () => {
-  const text = lines(40).join("\n");
-  const v = resultView(text, false);
-  assert.deepEqual(v.lines, lines(12));
-  assert.equal(v.more, true);
-});
-
-test("AC-SUB-11 Show all gives the whole text and nothing more to show", () => {
-  const v = resultView(lines(40).join("\n"), true);
-  assert.deepEqual(v.lines, lines(40));
-  assert.equal(v.more, false);
-});
-
-test("AC-SUB-11 exactly 12 lines are shown in full with no Show all; 13 lines cut at 12", () => {
-  const twelve = resultView(lines(12).join("\n"), false);
-  assert.deepEqual([twelve.lines.length, twelve.more], [12, false]);
-  const thirteen = resultView(lines(13).join("\n"), false);
-  assert.deepEqual([thirteen.lines.length, thirteen.more], [12, true]);
-});
-
-test("AC-SUB-11 a short result is shown whole", () => {
-  const v = resultView("one line", false);
-  assert.deepEqual(v.lines, ["one line"]);
-  assert.equal(v.more, false);
+test("AC-SUB-11 a result of 40 lines is whole, without the empty lines at its end", () => {
+  const lines = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
+  assert.deepEqual(resultMarkdown(`${lines.join("\n")}\n\n`).split("\n").map((l) => l.trimEnd()), lines);
+  assert.equal(resultMarkdown("one line"), "one line");
 });

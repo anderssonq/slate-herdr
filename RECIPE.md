@@ -65,7 +65,7 @@ are pills, 24 or 28 px high.
      branch; History with its lanes, initials and branch chips; the selected commit; Refs, folded.
    - **Vault**: the notes tree, the note as a page, and a local graph that the Views button shows.
    - **Subagents**: Working and Finished. A row has the task, the type, the model, the tokens and the last step.
-     Steps shows the result and then every step, newest first.
+     A press on a row shows its detail in place of the lists (at full width, beside them): a Result tab and a Steps tab.
 4. **Rail** (glass). Six round 32 px buttons with 18 px line icons, 4 px apart. The open module has a `raised`
    circle. Changes and Subagents have a 15 px badge with a count. The button at the bottom hides the panel.
 

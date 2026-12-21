@@ -346,10 +346,11 @@ Limits:
 What it shows:
 
 - A sixth module, Subagents, follows the focused pane. For a Claude Code pane it lists the subagents of that agent's session: "Working · N" (open) and "Finished · N" (collapsed; Finished, Stopped and Interrupted, each with its word). A row shows the shape, the description, the time, `type · model · tokens` and the last step. A subagent launched by another one is drawn under it, or says "from <type>".
-- A press on a row opens "Steps · <description>": the result as Markdown (12 lines, then "Show all", which gives the box the free height), Copy result, Open transcript, then the steps, newest first. A second press closes it.
+- A press on a row shows the detail of that subagent (`subagents-detail-view.js`). In the narrow panel it takes the place of the lists, with a button back to them; at full width it is at their right, and the lists stay. It has two tabs: Result (whole, Markdown, at full height) and Steps (newest first). A Working one opens on Steps, any other on Result. Copy result and Open transcript are in both.
+- A step says how long it took (its age is in the tooltip), cuts at the width, and drops the folder of the session from its paths; a press on it shows its text below, 640 characters at most. "Only failed" shows when a step failed. A press on a row or a step writes no section record.
 - The result can come from a web page: raw HTML shows as text, only http and https links open, and an image never loads (`markdownText` puts a word joiner between `!` and `[`). So code with `![` that you select and copy from the box holds that unseen character; Copy result copies the original text. A line keeps its own line through two spaces at its end, outside fenced code only; a code block that holds an indented fence of its own can end early for this rule, and then some line breaks differ.
 - The rail button shows how many subagents of the focused pane are Working (no badge at 0, "99+" above 99). When one of them finishes, a notice says "<type> finished"; a press on it shows the module. Notices are for the focused pane only.
-- Times are in minutes. A Working subagent with no activity for 10 minutes says "Working · quiet N min" and is not counted. Tokens are input, cache writes and output; cache reads are only in the tooltip.
+- Times are in minutes; how long a step took is in seconds under one hour. A Working subagent with no activity for 10 minutes says "Working · quiet N min" and is not counted. Tokens are input, cache writes and output; cache reads are only in the tooltip.
 
 How it reads:
 
@@ -364,9 +365,10 @@ Limits:
 - This Mac only; Claude Code only (Codex and OpenCode say "not supported yet"). It needs `/usr/bin/jq` for the steps.
 - These are Claude Code's own files, with no public contract: a new version can change them. Then the module says "This version of Claude Code writes a format I can't read" and the version shows in the header.
 - A Finished subagent whose transcript file is missing or empty says "Loading…" in its result box (rare: Claude Code writes the transcript at once; R179).
+- A subagent that its parent stops (`TaskStop`) gets no `finished`, no `stoppedByUser` and no SubagentStop record. Its only trace is the last message of its transcript, `[Request interrupted by user]` or `[… for tool use]`. The list script looks for it in the last 256 KiB of each open transcript (100 at most, in the order of the file names, old ones of a resumed session included) and prints a `C` line; a Working row with it is Stopped. If Claude Code changes that text, such a subagent stays as Working again.
 - Without the SubagentStop hook, a subagent abandoned while its session lives keeps "Working · quiet"; it never gets a finished mark. With the hook, its end record makes it Finished.
 - A revived subagent (rare) counts as Working while its transcript is more than 2 s newer than its finished mark and than its last end record; its next end record makes it Finished again.
-- A transcript that cannot be read says "Can't read this transcript" in Steps. One that stops on a line that is not JSON is not read again until it grows; a Finished row with no result then says "Can't read this transcript" in its result box (a Working row shows no note: it usually waits on a half-written line).
+- A transcript that cannot be read says "Can't read this transcript" in its detail. One that stops on a line that is not JSON is not read again until it grows; a Finished row with no result then says "Can't read this transcript" in its result box (a Working row shows no note: it usually waits on a half-written line).
 - Solo runs cannot see `~/.claude` (a solo home has its own `HOME`): use an invented fixture and a stand-in that reports `app=claude-code` with OSC 7501.
 
 Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the layout `layouts/slate-herdr.json` (the new child `subagents` in `side-body`). `keys.json` and the themes do not change.

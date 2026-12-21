@@ -3,13 +3,11 @@
 // (`now` comes in), no io. Every function is total.
 import { WORDS, STATE_WORDS, MODULE_MS, markdownText, oneLine } from "./subagents.js";
 import { emptyDetail } from "./subagents-claude.js";
-import { ensureOpen, toggleCollapsed } from "./sections.js";
+import { readSections } from "./sections.js";
 
 const MIN_MS = 60_000;
 const MAX_INDENT = 3;
-const RESULT_LINES = 12;
 const FIRST_READS = 5;
-const WHOLE = Number.MAX_SAFE_INTEGER;
 
 const isTime = (v) => typeof v === "number" && Number.isFinite(v);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -20,30 +18,18 @@ const num = (v) => (isTime(v) ? v : 0);
 export const SPEC = [
   { id: "working", title: "Working", size: 220, shown: true },
   { id: "finished", title: "Finished", size: 200, shown: true, collapsed: true },
-  { id: "steps", title: "Steps", size: null, shown: true, collapsed: true },
 ];
 
-// The spec with the three titles of this render: counts and the selected description.
-export function specWith({ working, finished, selected } = {}) {
+// The spec with the titles of this render: the two counts.
+export function specWith({ working, finished } = {}) {
   const count = (n) => (isTime(n) && n >= 0 ? ` · ${Math.floor(n)}` : "");
-  const picked = typeof selected === "string" && selected !== "" ? ` · ${selected}` : "";
-  const titles = { working: `Working${count(working)}`, finished: `Finished${count(finished)}`, steps: `Steps${picked}` };
-  return SPEC.map((s) => ({ ...s, title: titles[s.id] }));
+  const counts = { working, finished };
+  return SPEC.map((s) => ({ ...s, title: `${s.title}${count(counts[s.id])}` }));
 }
 
-// A press on a row (SUB.1 (l)). Another row: select it and open Steps. The selected row: clear it and collapse Steps when it is open.
-// `changed` is true when `sections` is a new object (the caller writes the record only then).
-export function selectRow(view, id) {
-  const sections = view?.sections;
-  const selected = view?.selected ?? null;
-  if (selected === id) {
-    const open = sections && !sections.collapsed.includes("steps");
-    const next = open ? toggleCollapsed(sections, "steps") : sections;
-    return { selected: null, sections: next, changed: next !== sections };
-  }
-  const next = sections ? ensureOpen(sections, "steps") : sections;
-  return { selected: id, sections: next, changed: next !== sections };
-}
+// The stored record. One from before the detail pane can hold Steps maximized: the lists come back as they were before that,
+// under another epoch so that their sizes apply.
+export const storedSections = (raw) => readSections(raw?.max === "steps" ? { ...raw, ...raw.before, max: null, before: null, epoch: raw.epoch + 1 } : raw, SPEC);
 
 // ---- tree (AC-SUB-6) ----
 
@@ -164,13 +150,32 @@ export function sinceLabel(ms) {
   return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
+// How long a step took: "<1 s", "48 s", "1 min 11 s", then as sinceLabel.
+export function tookLabel(ms) {
+  const seconds = isTime(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  if (seconds < 1) return "<1 s";
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds >= 3600) return sinceLabel(ms);
+  return seconds % 60 === 0 ? `${seconds / 60} min` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
+// The text of a step with the paths inside `cwd` made relative. Only a path that starts there and goes on: "rm -rf <cwd>/" and
+// "/other<cwd>/a" stay as they are.
+export function relativeText(text, cwd) {
+  const folder = typeof cwd === "string" ? cwd.replace(/\/+$/, "") : "";
+  if (folder === "") return text;
+  return text.replace(new RegExp(`(^|[\\s"'\`=(:,])${folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?=[^\\s"'\`=():,;&|<>/])`, "g"), "$1");
+}
+
+export const failedOf = (detail) => list(detail?.steps).filter((s) => s?.failed === true).length;
+
 export const agoLabel = (ms) => `${sinceLabel(ms)} ago`;
 
 // ---- what is drawn ----
 
 const SHAPES = { working: "working", finished: "check", stopped: "close", interrupted: "blocked" };
 
-export function stepRows(detail, now) {
+export function stepRows(detail, now, { max } = {}) {
   const steps = list(detail?.steps);
   const out = [];
   for (let i = steps.length - 1; i >= 0; i--) {
@@ -178,8 +183,9 @@ export function stepRows(detail, now) {
     out.push({
       key: String(s?.id ?? i),
       tool: oneLine(s?.tool, 64),
-      text: oneLine(s?.text),
+      text: oneLine(s?.text, max),
       age: isTime(s?.atMs) && isTime(now) ? agoLabel(now - s.atMs) : "",
+      took: isTime(s?.doneMs) && isTime(s?.atMs) ? tookLabel(s.doneMs - s.atMs) : "",
       failed: s?.failed === true,
       pending: s?.done !== true,
     });
@@ -233,14 +239,8 @@ export function resultOf(row, detail) {
   return { text: null, reason: WORDS.NO_RESULT_TEXT };
 }
 
-// 12 lines unless `all`: `lines` are the cleaned ones, `markdown` is the same cut as the box draws it.
-export function resultView(text, all) {
-  const raw = typeof text === "string" ? text.replace(/\s+$/, "") : "";
-  const lines = raw === "" ? [] : raw.split(/\r\n|\r|\n/).map((l) => oneLine(l, WHOLE));
-  const more = all !== true && lines.length > RESULT_LINES;
-  const shown = more ? raw.split(/\r\n|\r|\n/).slice(0, RESULT_LINES).join("\n") : raw;
-  return { lines: more ? lines.slice(0, RESULT_LINES) : lines, markdown: markdownText(shown), more };
-}
+// The whole result as the box draws it.
+export const resultMarkdown = (text) => markdownText(text.replace(/\s+$/, ""));
 
 // One string of everything drawn: equal strings mean no render.
 export function signature(model) {

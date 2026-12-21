@@ -14,6 +14,8 @@ export const META_MAX = 65536;
 export const STEP_KEYS = ["description", "file_path", "pattern", "command", "query", "prompt"];
 
 const END_BYTES = 262144;
+const CUT_BYTES = 262144;
+const CUT_LOOKS = 100;
 const LIST_TIMEOUT = 5000;
 const READ_TIMEOUT = 20000;
 const PGREP_TIMEOUT = 3000;
@@ -56,14 +58,18 @@ export const projectSlug = (cwd) => (typeof cwd === "string" ? cwd.replace(/[^A-
 // ---- the list script ----
 // $1 = the .claude root, $2 = the slug, $3 = the session id. Every path is absolute (a project folder name starts with a dash).
 // Lines (tab separated): D folder; T path birth mtime size (one stat for all files); M id meta-json (shell builtins only);
-// E agent_id at (one per valid end record of the SubagentStop hook, last 256 KiB of the record file, before Z); Z count of M lines.
-export const LIST_SCRIPT = `r="$1"; s="$2"; i="$3"; n=0; d=""
+// C id (its transcript ends with the cancel mark); E agent_id at (one per valid end record of the SubagentStop hook, last 256 KiB of the record file, before Z); Z count of M lines.
+// The cancel mark: a subagent its parent stopped (TaskStop) gets no finished, no stoppedByUser and no SubagentStop record; the last message
+// of its transcript is all it leaves, and one that goes on has later messages. Only an open meta, or one older than its transcript (a
+// revive), is looked at, and only the end of the file. sh compares whole seconds with -nt, so most normal ends (the transcript is about
+// 0.06 s newer) are left out; one that is not costs a look and changes nothing (rowsOf decides). At most 100 looks: each one starts two programs.
+export const LIST_SCRIPT = `r="$1"; s="$2"; i="$3"; n=0; c=0; d=""
 if [ -n "$i" ]; then
   if [ -n "$s" ] && [ -d "$r/projects/$s/$i/subagents" ]; then
     d="$r/projects/$s/$i/subagents"
   else
-    for c in "$r"/projects/*/"$i"/subagents; do
-      if [ -d "$c" ]; then d="$c"; break; fi
+    for p in "$r"/projects/*/"$i"/subagents; do
+      if [ -d "$p" ]; then d="$p"; break; fi
     done
   fi
 fi
@@ -82,6 +88,14 @@ if [ -n "$d" ]; then
     if [ "$big" = 1 ]; then m=""; fi
     n=$((n+1))
     printf 'M\t%s\t%s\\n' "$id" "$m"
+    g="$d/agent-$id.jsonl"
+    case "$m" in
+      *'"stoppedByUser":true'*) continue ;;
+      *'"finished":true'*) [ "$g" -nt "$f" ] || continue ;;
+    esac
+    [ -s "$g" ] && [ "$c" -lt ${CUT_LOOKS} ] || continue
+    c=$((c+1))
+    /usr/bin/tail -c ${CUT_BYTES} "$g" 2>/dev/null | /usr/bin/jq -nRr --arg id "$id" '[inputs | (try fromjson catch null) | objects | select(.type == "user" or .type == "assistant")] | last | select(.type == "user") | [.message | objects | .content | (strings, (arrays | .[] | objects | select(.type == "text") | .text | strings))] | select(any(startswith("[Request interrupted by user") and endswith("]") and length < 80)) | "C\\t\\($id)"' 2>/dev/null
   done
 fi
 e="$HOME/.local/state/slate-herdr/subagents/$i.jsonl"
@@ -105,7 +119,7 @@ const metaOf = (text) => {
 const ms = (seconds) => { const n = Number(seconds); return Number.isFinite(n) ? Math.round(n * 1000) : null; };
 
 export function parseList(stdout) {
-  const out = { complete: false, dir: null, items: [], ends: new Map() };
+  const out = { complete: false, dir: null, items: [], ends: new Map(), cuts: new Set() };
   if (typeof stdout !== "string") return out;
   const files = new Map();
   const metas = [];
@@ -116,6 +130,7 @@ export function parseList(stdout) {
     else if (f[0] === "T" && f.length >= 5) files.set(f.slice(1, f.length - 3).join("\t"), { born: ms(f[f.length - 3]), mtime: ms(f[f.length - 2]), size: whole(Number(f[f.length - 1])) ? Number(f[f.length - 1]) : null });
     else if (f[0] === "M" && f.length >= 2) metas.push({ id: f[1], json: f.slice(2).join("\t") });
     else if (f[0] === "E" && f.length === 3 && AGENT_ID.test(f[1]) && /^\d{1,16}$/.test(f[2]) && Number(f[2]) > 0) out.ends.set(f[1], Math.max(out.ends.get(f[1]) ?? 0, Number(f[2])));
+    else if (f[0] === "C" && f.length === 2 && AGENT_ID.test(f[1])) out.cuts.add(f[1]);
     else if (f[0] === "Z" && f.length === 2) count = /^\d+$/.test(f[1]) ? Number(f[1]) : NaN;
   }
   out.complete = count !== null && count === metas.length;
@@ -220,7 +235,7 @@ export function applyChunk(detail, chunk) {
         if (typeof item.h === "string" && item.h !== handback) { handback = item.h; changed = true; }
         if (at.has(item.s)) continue;
         at.set(item.s, steps.length);
-        steps.push({ id: item.s, tool: item.n, text: typeof item.x === "string" ? item.x : "", atMs, done: false, failed: false });
+        steps.push({ id: item.s, tool: item.n, text: typeof item.x === "string" ? item.x : "", atMs, doneMs: null, done: false, failed: false });
         changed = true;
       }
     } else if (r.k === "u") {
@@ -229,7 +244,7 @@ export function applyChunk(detail, chunk) {
         if (i === undefined) continue;
         const failed = res.err === true;
         if (steps[i].done && steps[i].failed === failed) continue;
-        steps[i] = { ...steps[i], done: true, failed };
+        steps[i] = { ...steps[i], doneMs: atMs, done: true, failed };
         changed = true;
       }
     }
@@ -308,7 +323,7 @@ export async function list(session, deps) {
     const r = await deps.exec(command, args, { timeout: LIST_TIMEOUT });
     if (r?.code !== 0) return { ok: false };
     const parsed = parseList(r.stdout);
-    return parsed.complete ? { ok: true, dir: parsed.dir, items: parsed.items.map((i) => ({ ...i, end: parsed.ends.get(i.id) ?? null })) } : { ok: false };
+    return parsed.complete ? { ok: true, dir: parsed.dir, items: parsed.items.map((i) => ({ ...i, end: parsed.ends.get(i.id) ?? null, cut: parsed.cuts.has(i.id) })) } : { ok: false };
   } catch { return { ok: false }; }
 }
 

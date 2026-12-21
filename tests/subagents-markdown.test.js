@@ -4,16 +4,16 @@ import assert from "node:assert/strict";
 
 // The stubs register the fake runtimes, so the mod files load after them.
 const stubs = await import("./support/mod-stubs.js");
-const { resultView } = await import("../mods/sh-subagents/subagents-model.js");
-const { stepsView } = await import("../mods/sh-subagents/subagents-steps-view.js");
+const { resultMarkdown } = await import("../mods/sh-subagents/subagents-model.js");
+const { detailPane } = await import("../mods/sh-subagents/subagents-detail-view.js");
 
 const WJ = "⁠"; // word joiner: draws nothing, but "!" and "[" no longer touch
 // Each line ends in two spaces where the next one follows at once: a hard break. `soft` takes them off to compare the rest.
-const raw = (text, all = true) => resultView(text, all).markdown;
+const raw = resultMarkdown;
 const soft = (text) => text.replace(/ {2}\n/g, "\n");
-const md = (text, all = true) => soft(raw(text, all));
+const md = (text) => soft(raw(text));
 const T = new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : "#101010") });
-const draw = (text, o = {}) => stepsView(T, true, { pick: false, id: "f1", steps: [], reason: null, all: false, note: null, ...resultView(text, true), ...o }, { copy() {}, open() {}, all() {} }, {});
+const draw = (text, o = {}) => detailPane(T, { pick: false, id: "f1", title: "Task", about: "Finished", tab: "result", count: 0, failed: 0, only: false, steps: [], open: null, reason: null, note: null, markdown: resultMarkdown(text), ...o }, { copy() {}, open() {}, tab() {} }, {});
 const callsOf = (node, name) => node.calls.filter(([n]) => n === name).map(([, a]) => a);
 const textView = (tree) => stubs.walk(tree).find((n) => n.kind === "text-view");
 
@@ -35,12 +35,6 @@ test("fenced code is left as written: a shell line that ends in a backslash, a h
   ]) assert.equal(raw(text), text);
   assert.equal(raw("```\na\nb\n```\none\ntwo"), "```\na\nb\n```\none  \ntwo");
   assert.equal(raw("```a``` is inline\nnext"), "```a``` is inline  \nnext");
-});
-
-test("12 lines at most before Show all, the same cut as `lines`", () => {
-  const text = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n");
-  assert.equal(md(text, false).split("\n").length, 12);
-  assert.equal(md(text, true), text);
 });
 
 test("an image is never an image: nothing is loaded from the network", () => {
@@ -72,10 +66,9 @@ test("the text keeps its height inside the box: long lines never sit on each oth
   assert.equal(callsOf(box.kids[0], "flex_none").length, 1, "the text does not shrink to fit the box");
 });
 
-test("Show all lets the box use the free height; before it the box is at most 180 px", () => {
-  const short = stubs.findById(draw("x", { more: true, all: false }), "sub-result");
-  assert.deepEqual(callsOf(short, "max_h"), [[180]]);
-  const whole = stubs.findById(draw("x", { more: true, all: true }), "sub-result");
-  assert.equal(callsOf(whole, "max_h").length, 0);
-  assert.equal(callsOf(whole, "flex_1").length, 1);
+test("the box takes the free height and scrolls", () => {
+  const box = stubs.findById(draw("x"), "sub-result");
+  assert.equal(callsOf(box, "max_h").length, 0);
+  assert.equal(callsOf(box, "flex_1").length, 1);
+  assert.equal(callsOf(box, "overflow_y_scrollbar").length, 1);
 });

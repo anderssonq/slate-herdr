@@ -49,7 +49,7 @@ test("AC-SUB-4 the other words of the plan are exact too", async () => {
   assert.equal(WORDS.FROM_UNKNOWN, "from another subagent");
   assert.deepEqual(STATE_WORDS, { working: "Working", finished: "Finished", stopped: "Stopped", interrupted: "Interrupted" });
   const all = strings(WORDS);
-  for (const text of ["No result yet", "No result: this subagent was stopped", "No result: this subagent was interrupted", "Copy result", "Open transcript", "Show all", "Show less", "failed", "Result copied"]) {
+  for (const text of ["No result yet", "No result: this subagent was stopped", "No result: this subagent was interrupted", "Copy result", "Open transcript", "Back to the list", "failed", "Result copied"]) {
     assert.ok(all.includes(text), `WORDS holds "${text}"`);
   }
   assert.ok(all.some((s) => s.includes("Cache reads") && s.includes("are not counted")), "the tokens tip names cache reads");

@@ -623,10 +623,9 @@ test("AC-SUB-2 live: after /clear the module shows the new session's subagents a
     const texts = m.texts();
     assert.ok(!texts.some((s) => s.includes("Run the invented compare")), "no step of the old session is drawn");
     assert.ok(!texts.some((s) => s.includes("Invented first task")), "nothing of the old session is drawn");
-    // The header alone: Steps is folded, with nothing in it. "sub-copy" is in its body.
-    assert.ok(texts.includes("Steps"), "the selection is dropped: the header names no subagent");
-    assert.equal(m.byId("sub-copy"), null, "Steps is folded");
+    assert.equal(m.byId("sub-back"), null, "the selection is dropped: no detail");
+    assert.equal(m.byId("sub-copy"), null);
     await m.press("sub-working", "bbb");
-    assert.ok(await until(m, w, () => m.byId("sub-copy") !== null), "a press opens Steps again");
+    assert.ok(await until(m, w, () => m.byId("sub-copy") !== null), "a press opens a detail again");
   } finally { w.close(); fx.remove(); }
 });
