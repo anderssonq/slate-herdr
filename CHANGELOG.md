@@ -2,6 +2,20 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.5.0
+
+After an update, copy these mods: `sh-subagents`, `sh-rail` and `sh-pane`. Delete the old `mods/sh-subagents/subagents-steps-view.js`. The
+layout, the themes and `keys.json` do not change.
+
+### Added
+- A press on a subagent opens its detail, with a Result tab and a Steps tab. In the narrow panel it takes the place of the lists, with a
+  button back; at full width it is beside them.
+- The result is whole, with no "Show all". Each step says how long it took and shows short paths. "Only failed" keeps the failed steps,
+  and a press on a step shows its text as written.
+
+### Fixed
+- A subagent that its parent stops no longer stays as Working. It shows as Stopped, in Finished, and leaves the counts.
+
 ## 1.4.0
 
 After an update, copy these mods: `sh-files`, `sh-usage` and `sh-rail`. Also copy `layouts/slate-herdr.json` and the two themes
