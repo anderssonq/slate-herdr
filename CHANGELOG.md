@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
-## Unreleased
+## 1.6.0
 
 After an update, copy these mods: `sh-subagents`, `sh-rail`, `sh-pane` and `sh-side`. Also copy `layouts/slate-herdr.json`. The keys and the
 themes do not change.
