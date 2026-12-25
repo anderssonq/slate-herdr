@@ -165,6 +165,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 |---|---|
 | `⇧⌘E` `⇧⌘F` `⇧⌘G` `⇧⌘H` `⇧⌘O` | Files, Search, Changes, Git, Vault. The key of the open module hides it. |
 | `⇧⌘M` | Full width, and back |
+| `⇧⌘B` | Even out panes: every pane of the tab gets the same size. Also a button in the tab row while the tab is split |
 | `⇧⌘U` | Usage |
 | `⇧⌘P` | Search or run: spaces, agents and commands |
 | `⌘S` | Save, in Files and Vault |
@@ -185,6 +186,8 @@ Mods can run programs, so here is what these do.
 - **Files go to the Trash**, never straight to deleted. A save stops when the file changed on disk since you
   opened it. Replace writes only what you checked in the review. The last
   replace has an Undo until Herdr restarts, unless it was very big: the review tells you before.
+- **Even out panes** changes the pane sizes in Herdr's own layout document, with `hc connect`. For a space on another machine it does
+  so there.
 - **Network.** There are three uses. Git talks to your remotes: Fetch, Pull and Push. `gh` reads the open
   pull requests while Git is open. Usage asks Anthropic for your limits.
 - **Your Claude Code login.** Usage reads the token from the macOS Keychain, or from

@@ -45,7 +45,7 @@ It sorts the keys (the same as `jq -S`) and sets the glass fields to one value b
 
 1. Make a backup: `cp ~/.config/herdr-app/keys.json ~/.config/herdr-app/keys.json.bak-<date>`.
 2. Add these sections from the repo `keys.json` and keep every other section of the installed file:
-   - `layout:slate-herdr` (rail keys: files, search, changes, git, vault, full width, Usage and the palette)
+   - `layout:slate-herdr` (rail keys: files, search, changes, git, vault, full width, even out panes, Usage and the palette)
    - `mod:sh-vault` (send, save, mode)
    - `mod:sh-files` (save)
    - `mod:sh-search` (`tab` expands a hit)
@@ -64,7 +64,7 @@ Keys.json is not in `.spec/baseline.sha256` (the merge changes it by design).
 Herdr updates replace the shipped mods. The clones do not follow. After an update:
 
 1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, `mods/sh-side` against the shipped `sheet-side`, and `mods/sh-pane` against the shipped `sheet-pane`, file by file.
-2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look and its icon `slate.png`, the shape marks, and in `sh-side` the folders, Archived and the agents of a space of section 15, and in `sh-pane` the light and the buttons of section 23).
+2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, in `sh-tabs` the button and the command that even out the panes, the 10 x 10 mark, the field look and its icon `slate.png`, the shape marks, and in `sh-side` the folders, Archived and the agents of a space of section 15, and in `sh-pane` the light and the buttons of section 23).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
 4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
 5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).

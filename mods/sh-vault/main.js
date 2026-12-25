@@ -3,7 +3,7 @@
 // agent for the open note. The vault folder is shared with Herdsidian (AC-VLT-1); its space links are not used (AC-B3-VLT-2).
 // Colors come from theme() and palette.js (ADR-0003). Every save, create, rename and trash goes through vault-model.js.
 import { View } from "gpui-kit";
-import { EditorState, InputState } from "gpui-base";
+import { EditorState, InputState, ScrollHandle } from "gpui-base";
 import {
   theme, settings, agents, spaces, focused, run, notify, nextCommand, shared, setShared, props, checking, watchFolder, readTextFile,
 } from "herdr";
@@ -28,6 +28,7 @@ import {
   sharePick, trashDeps, vaultPath,
 } from "./vault-source.js";
 import { askView, deleteView, flashView, namePrompt, noteButtons, stateView, viewsButton } from "./vault-card-view.js";
+import { lineAtView, noteScrolls } from "./vault-scroll.js";
 import { treeView } from "./vault-tree-view.js";
 import { conflictView, editBar, noticeView, readerView } from "./vault-reader-view.js";
 import { graphView } from "./vault-graph-view.js";
@@ -76,6 +77,9 @@ export default class Vault extends View {
     this.index = null;
     this.note = null; this.loaded = ""; this.text = ""; this.editor = null; this.conflict = null; this.notice = null; this.asking = null;
     this.docs = readerMemo();
+    // The tree and the reader are drawn anew at times (Edit, a section that opens): the handles keep where they were.
+    this.treeScroll = ScrollHandle.new();
+    this.readScrolls = noteScrolls(() => ScrollHandle.new());
     this.memory = {}; this.guard = { sending: false }; this.width = 340;
     // A request found at start was posted before this copy lived: it never runs (shared() is persisted).
     this.menuHandled = new Set([shared(MENU_KEY)?.id].filter(Boolean));
@@ -128,6 +132,9 @@ export default class Vault extends View {
     this.watchHandle?.cancel();
     this.watchHandle = null;
     this.closeNote();
+    this.readScrolls.forget();
+    this.treeScroll.release();
+    this.treeScroll = ScrollHandle.new();
     this.vault = path; this.generation++;
     this.entries = new Map(); this.folders = new Set(); this.all = []; this.order = null; this.obsidian = null; this.listError = null;
     this.loading = false; this.again = undefined; this.index = null;
@@ -248,9 +255,11 @@ export default class Vault extends View {
         this.asking = (cx3) => this.read(path, cx3, edit, true);
         return cx2.notify();
       }
+      const cursor = this.note === path ? this.editor?.selected_range?.() : null;
       this.closeNote();
       this.note = path; this.loaded = text; this.text = text;
-      if (edit) this.startEditing();
+      this.readScrolls.of(path);
+      if (edit) { this.startEditing(); this.placeCursor(cursor); }
       cx2.notify();
     });
   }
@@ -264,10 +273,21 @@ export default class Vault extends View {
     this.editor.on("change", (_e, cx2) => { this.text = this.editor.value(); cx2.notify(); });
   }
 
+  // The editor scrolls to its cursor. Never during a render: Herdr refuses it there. The text can be shorter than it was.
+  placeCursor(range) {
+    if (!range) return;
+    const last = this.text.length;
+    this.editor.set_selected_range({ start: Math.min(range.start, last), end: Math.min(range.end, last) });
+  }
+
   toggleEdit(cx) {
     if (!this.note) return;
     if (this.editor) { this.text = this.editor.value(); this.editor.release(); this.editor = null; }
-    else this.startEditing();
+    else {
+      const at = lineAtView(this.text, this.readScrolls.of(this.note).handle);
+      this.startEditing();
+      if (at !== null) this.placeCursor({ start: at, end: at });
+    }
     cx.notify();
   }
 
@@ -302,7 +322,11 @@ export default class Vault extends View {
       const r = outsideChange({ loaded: this.loaded, disk, text: this.text });
       if (r.action !== "reload") return;
       this.loaded = r.loaded; this.text = r.text;
-      this.editor?.set_value(r.text);
+      if (this.editor) {
+        const cursor = this.editor.selected_range?.();
+        this.editor.set_value(r.text);
+        this.placeCursor(cursor);
+      }
       cx2.notify();
     });
   }
@@ -374,6 +398,7 @@ export default class Vault extends View {
     if (ui.naming === p) { ui.naming = null; ui.error = null; }
     if (p.op === "rename") {
       const moved = movedState({ note: this.note, selected: null, folders: this.folders, entries: this.entries, all: this.all, recent: [] }, r.from, r.to);
+      this.readScrolls.moved(r.from, r.to);
       this.note = moved.note; this.folders = moved.folders; this.entries = moved.entries; this.all = moved.all;
       ui.flash = LINKS_NOT_UPDATED;
       this.load(cx);
@@ -453,7 +478,7 @@ export default class Vault extends View {
       ui.busy = false;
       if (this.vault !== vault) return cx2.notify();
       if (!r.ok) ui.flash = r.reason;
-      else { this.folders = gone.folders; this.entries = gone.entries; this.all = gone.all; }
+      else { this.readScrolls.forget(c.rel); this.folders = gone.folders; this.entries = gone.entries; this.all = gone.all; }
       this.load(cx2);
       cx2.notify();
     });
@@ -604,6 +629,11 @@ export default class Vault extends View {
       discard: (_e, cx) => { const next = this.asking; this.text = this.loaded; this.editor?.set_value(this.loaded); this.asking = null; next?.(cx); cx.notify(); },
       link: (url, cx) => this.link(url, cx),
       props: (cx) => { setShared(PROPS_KEY, shared(PROPS_KEY) !== true); cx.notify(); },
+      // The text of a note has 0 px until Herdr has built it: that is not its height.
+      textHeight: (place, px, cx) => {
+        const height = px / settings().zoom;
+        if (place && height > 0 && height !== place.height) { place.height = height; cx.notify(); }
+      },
       size: (width, cx) => { if (width !== this.width) { this.width = width; cx.notify(); } },
       collapse: (id, cx) => this.storeSections(toggleCollapsed(this.drawn(), id), cx),
       maximize: (id, cx) => this.storeSections(toggleMax(this.drawn(), id, SPEC), cx),
@@ -659,11 +689,11 @@ export default class Vault extends View {
     const empty = this.emptySections(), sections = { ...foldEmpty(this.sections(), empty), empty: empty.filter((id) => id !== "note") };
     const bodies = {
       notes: () => (state.kind === "ready"
-        ? treeView(t, treeRows({ entries: this.entries, open: this.folders, selected: this.note }), on)
+        ? treeView(t, treeRows({ entries: this.entries, open: this.folders, selected: this.note }), on, this.treeScroll)
         : stateView(t, state, on)),
       note: () => readerView(t, dark, {
         note: this.note, doc: this.note && !editing ? this.docs.get(this.note, this.text) : null, editing, editor: this.editor,
-        propsOpen: shared(PROPS_KEY) !== true,
+        propsOpen: shared(PROPS_KEY) !== true, place: this.readScrolls.known(this.note),
       }, on),
       graph: () => graphView(t, dark, extras, { graph: this.index ? localGraph(this.index, this.note) : { nodes: [], edges: [] }, width: this.width }, on),
     };

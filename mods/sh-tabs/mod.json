@@ -1,6 +1,9 @@
 {
   "place": "none",
   "title": "Sheet tabs",
+  "palette": [
+    { "title": "Even out panes", "command": "sh-tabs.equal", "group": "Pane", "words": "equal balance same size split resize" }
+  ],
   "cloned_from": {
     "name": "sheet-tabs",
     "version": "0.1.21"

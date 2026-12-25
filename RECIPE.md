@@ -96,7 +96,7 @@ of the run. It never changes by itself, because these modules write. The Changes
 changed since it was last shown.
 
 **Rail and keys.** A press on a module shows it. On the open module it hides the panel, and on another one it
-switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `⇧⌘O` Vault, `⇧⌘M` full width, `⇧⌘U` Usage, `⇧⌘P` Search or run.
+switches. `⇧⌘E` Files, `⇧⌘F` Search, `⇧⌘G` Changes, `⇧⌘H` Git, `⇧⌘O` Vault, `⇧⌘M` full width, `⇧⌘B` even out panes, `⇧⌘U` Usage, `⇧⌘P` Search or run.
 Drag a rail button to move it. The order is kept.
 
 **Full width** hides the work column, and the panel takes its place. The left sidebar stays. The next press gives the
@@ -151,7 +151,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 | Mod | What it is |
 |---|---|
 | `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space and the reader of the worktrees |
-| `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button |
+| `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button, and while the tab is split a button that evens out its panes |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
 | `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents` | One module each |
@@ -204,6 +204,9 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   which Herdsidian sets, and then that one.
 - **The `cx` of a render dies after it.** Start every wait from `cx.spawn`, and give each read a ticket, so a late
   answer about the last folder or pane is dropped.
+- **No command evens out panes.** `sh-tabs` changes the `size.weight` of the tab in the `herdr-app` document of herdr-core: `doc.get`, then
+  `doc.set` with the version it read, one JSON-RPC line each through `hc connect`. Change nothing but the weights.
+- **`TextView.markdown` has no height in its first frame,** so a scroll area around it goes back to the top. Keep the last height as `min_h`.
 - **`v_resizable` keeps its sizes by group id.** To set new sizes from code, change the id. It comes from
   `gpui-base`, not from `gpui-kit`.
 - **An `Editor` does not report a right press.** Wrap it in a `div` and listen there.
