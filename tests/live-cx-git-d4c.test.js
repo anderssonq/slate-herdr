@@ -79,8 +79,10 @@ for (const op of OP_ROWS) {
     const m = await asked(op);
     const mark = m.mark();
     const writes = await confirmed(m, { mark });
-    await m.settle(300);
     const last = writes.at(-1).n;
+    // The reads that follow the write have landed. A fixed wait went red when git was slower than it.
+    await m.until(() => m.log.slice(last + 1).some((e) => isLog(e.cmd, e.args)) && !m.view.loading && !m.view.refs.reading);
+    await m.settle();
     const after = m.log.slice(last + 1);
     assert.ok(after.some((e) => isLog(e.cmd, e.args)), "the history was read again");
     assert.ok(after.some((e) => isRefs(e.cmd, e.args)), "the refs were read again");
