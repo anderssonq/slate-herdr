@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.7.1
+
+Nothing to copy: the mods, the layout, the themes and `keys.json` do not change.
+
+### Fixed
+- The tests of Git no longer go red at times when git is slow. They wait for the reads after a write, not a fixed time.
+
 ## 1.7.0
 
 After an update, copy these mods: `sh-vault` and `sh-tabs`. Also add `cmd-shift-b` of `keys.json` to your keys. The layout and the themes
