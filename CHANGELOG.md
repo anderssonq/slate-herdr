@@ -2,6 +2,15 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy the mod `sh-tabs`. Also add `cmd-shift-b` of `keys.json` to your keys. The layout and the themes
+do not change.
+
+### Added
+- Even out panes: every pane of the tab gets the same size. A button in the tab row (only while the tab is split), `⇧⌘B`, or
+  "Even out panes" in Search or run.
+
 ## 1.6.0
 
 After an update, copy these mods: `sh-subagents`, `sh-rail`, `sh-pane` and `sh-side`. Also copy `layouts/slate-herdr.json`. The keys and the

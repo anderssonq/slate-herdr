@@ -6,6 +6,7 @@
     "cmd-shift-h": "sh-rail.git",
     "cmd-shift-o": "sh-rail.vault",
     "cmd-shift-m": "sh-rail.full",
+    "cmd-shift-b": "sh-tabs.equal",
     "cmd-shift-u": "sh-usage.open",
     "cmd-shift-p": "mod.open:sh-palette"
   },

@@ -1,8 +1,9 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, exec, notify, nextCommand } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 import { FULL_KEY, panelState, toggleCommands } from "./panel.js";
+import { RUN_MAX, equalizeTab } from "./equal-panes.js";
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -52,6 +53,24 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
+    this.evening = null; // the run that evens out the panes: { at }
+    cx.spawn(async (cx) => {
+      for (;;) if (await nextCommand() === "equal") this.evenOut(cx);
+    });
+  }
+
+  // The button, the key and the palette: every pane of the shown tab gets the same size. One run at a time; a lost one is
+  // left behind, and what it writes late is refused if the layout changed since it read it.
+  evenOut(cx) {
+    const space = spaces().find(s => s.active), tab = space?.tabs.find(c => c.active);
+    if (!tab || (this.evening && Date.now() - this.evening.at < RUN_MAX)) return;
+    const own = this.evening = { at: Date.now() };
+    cx.spawn(async () => {
+      const failed = await equalizeTab({ tab: tab.id, machine: space.machine, exec });
+      if (this.evening !== own) return;
+      this.evening = null;
+      if (failed) notify(failed);
+    });
   }
 
   // The scroll position only settles after layout: look once things have moved.
@@ -181,12 +200,15 @@ export default class Tabs extends View {
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
     const restore = sidebar?.hidden ? 28 : 0;
-    const compact = rowWidth - Math.max(11, lightsPadding) - 12 - captions - restore - 56 < 90;
+    const onSheet = allPanes.filter(p => p.tab === selected);
+    // Only a split tab has something to even out.
+    const split = onSheet.length > 1, even = split ? 28 : 0;
+    const compact = rowWidth - Math.max(11, lightsPadding) - 12 - captions - restore - 56 - even < 90;
     const left = Math.max(compact ? 4 : 11, lightsPadding);
     const right = compact ? 4 : 12;
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
-    // New tab button and side panel toggle, 28 px each.
-    const tabWidth = rowWidth - left - right - restore - captionWidth - 56;
+    // New tab button and side panel toggle, 28 px each, and the one that evens out the panes.
+    const tabWidth = rowWidth - left - right - restore - captionWidth - 56 - even;
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -195,7 +217,6 @@ export default class Tabs extends View {
       .accessibility_label(label).tooltip(label).on_mouse_down("left", stop).on_click(action).child(icon);
     // A full-screen program that paints its own background (black, say) fills the sheet under the
     // active tab: the tab takes that color too, so it still reads as part of the sheet.
-    const onSheet = allPanes.filter(p => p.tab === selected);
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
@@ -302,6 +323,7 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+        .when(split, el => el.child(button("even-panes", svg("mods/sh-tabs/equal-panes.svg").size(16), "Even out panes  ⇧⌘B", (_e, cx) => this.evenOut(cx))))
         .child(sideToggle)
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
