@@ -2,6 +2,17 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy these mods: `sh-subagents`, `sh-rail`, `sh-pane` and `sh-side`. The layout, the keys and the themes do not change.
+
+### Changed
+- "Search or run" has its own mark: the Herdr ram in the dark with an S on it.
+
+### Fixed
+- Subagents no longer stays on "Loading…". When Herdr leaves a call without an answer, the module, the number of subagents in the rail and the
+  button in the pane header give it up and read again. The list shows before the steps are read.
+
 ## 1.5.0
 
 After an update, copy these mods: `sh-subagents`, `sh-rail` and `sh-pane`. Delete the old `mods/sh-subagents/subagents-steps-view.js`. The

@@ -3,7 +3,7 @@
 import { View, div, svg } from "gpui-kit";
 import { exec, run, layout, theme, shared, setShared, nextCommand, window, focused, spaces, panes, terminals, hc, home, notify, appHome, readTextFile, writeTextFile, checking } from "herdr";
 import { FULL_KEY, panelState, moduleCommands, toggleCommands, routeModule } from "./panel.js";
-import { RAIL_MS, followTarget, readSnapshot, noticeStep, countWorking, badgeText, showCommands } from "./subagents.js";
+import { RAIL_MS, followTarget, oneReader, readSnapshot, noticeStep, countWorking, badgeText, showCommands } from "./subagents.js";
 import { toggleFull } from "./full.js";
 import { syncSheet, sheetOf, borderOf, GLASS_IDS } from "./glass.js";
 import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, railTarget } from "./rail-order.js";
@@ -34,11 +34,10 @@ export default class Rail extends View {
     this.subTicket = 0;
     this.subCount = 0;
     this.subPrev = null;
-    this.subBusy = false;
-    this.subAgain = false;
+    this.subReader = oneReader({ hc, exec, readTextFile, home });
     cx.spawn(async (cx) => {
       for (;;) {
-        await this.subagents(cx);
+        this.subagents(cx); // not awaited: an answer that never comes must not stop the loop
         await cx.sleep(RAIL_MS);
       }
     });
@@ -110,19 +109,12 @@ export default class Rail extends View {
     return !checking() && Boolean(window()?.visible) && panelState(layout()).modules.includes("subagents");
   }
 
-  // One read in flight. A request that arrives meanwhile runs once more when it ends. `cx` must be a long-lived one.
-  async subagents(cx) {
-    if (this.subBusy) { this.subAgain = true; return; }
-    this.subBusy = true;
-    try {
-      do {
-        this.subAgain = false;
-        this.follow();
-        if (this.subAllowed()) await this.subRead(cx);
-      } while (this.subAgain);
-    } finally {
-      this.subBusy = false;
-    }
+  // `cx` must be a long-lived one.
+  subagents(cx) {
+    return this.subReader.once(async () => {
+      this.follow();
+      if (this.subAllowed()) await this.subRead(cx);
+    });
   }
 
   // The rail lists only: the count and the notice come from the rows, no transcript is read.
@@ -130,7 +122,7 @@ export default class Rail extends View {
     const ticket = ++this.subTicket;
     const target = this.subTarget;
     const pane = target ? panes().find((p) => p.terminal === target.terminal) ?? null : null;
-    const snap = await readSnapshot({ target, pane, remote: this.isRemote() }, { hc, exec, readTextFile, home });
+    const snap = await readSnapshot({ target, pane, remote: this.isRemote() }, this.subReader.deps);
     if (ticket !== this.subTicket) return;
     if (snap.kind === "failed") return;
     const count = snap.kind === "ok" ? countWorking(snap.rows) : 0;

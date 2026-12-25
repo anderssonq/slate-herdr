@@ -64,7 +64,7 @@ Keys.json is not in `.spec/baseline.sha256` (the merge changes it by design).
 Herdr updates replace the shipped mods. The clones do not follow. After an update:
 
 1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, `mods/sh-side` against the shipped `sheet-side`, and `mods/sh-pane` against the shipped `sheet-pane`, file by file.
-2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look, the shape marks, and in `sh-side` the folders and Archived of section 15, and in `sh-pane` the light and the buttons of section 23).
+2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look and its icon `slate.png`, the shape marks, and in `sh-side` the folders and Archived of section 15, and in `sh-pane` the light and the buttons of section 23).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
 4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
 5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
@@ -357,7 +357,8 @@ How it reads:
 - One `/bin/sh` script also reads the end records of the SubagentStop hook (below), from `~/.local/state/slate-herdr/subagents/`.
 - Pane to session by process id only: `hc get --json` gives the foreground pid, then `~/.claude/sessions/<pid>.json`. When Claude runs under a wrapper (`sh -c …`), the children of that pid are tried (`/usr/bin/pgrep -P`, two levels). The folder is never used to choose a session.
 - One `/bin/sh` script lists `~/.claude/projects/<folder>/<session>/subagents/` (one `stat` for all files); a second reads one transcript in windows of 4 MiB through `/usr/bin/jq`, from the last byte it read. The rail only lists; the module reads the selected subagent, the Working ones and, while Finished is open, the Finished ones; at most 5 transcripts not read before (or tried again after a stuck read whose size changed) are started per cycle, in that order.
-- The module reads every 2 s while something works, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
+- The module reads every 2 s while something works or before its first answer, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
+- Herdr can leave a host call with no answer for ever. `oneReader` (`lib/subagents.js`) gives it up after 5 s (an `exec`: its timeout and 5 s more; each lost call doubles the 5 s, up to 20 s) and the next read starts; a transcript whose read was lost is tried again after the others. The module, the rail and the pane header use it. With nothing drawn yet the module says "Herdr does not answer. Trying again…". When the loop of the module had no turn for 15 s, the next draw starts it again.
 - Read only. Transcript text stays in memory: it never goes to `shared.json`, a file, a log or a notice (a notice carries the type and the description). The only shared record is the sections of the module (ids and numbers).
 
 Limits:
