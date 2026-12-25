@@ -1,35 +1,19 @@
-import { div, image, svg } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, machines, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions } from "herdr";
 import { ARCHIVE_KEY, isArchivedAgent, machineOf, prunedAgents } from "./archive.js";
-import { helperName, helpersIn, labelsFor } from "./agent-labels.js";
+import { helperName, labelsFor } from "./agent-labels.js";
+import { CHANGED_KEY, age, agedState, agentTitle, appIcon, families, isListed, topState, urgency } from "./agent-rows.js";
 import { archive, archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 
-const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
-const urgency = status => rank[status] ?? 0;
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
-function age(ms) {
-  const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "<1m";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
-
-function appIcon(program, size, t) {
-  if (!program?.icon) return null;
-  return program.tint
-    ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
-    : image(program.icon).size(size).flex_none();
-}
-
-// A shape in the text color, plus the status word when there is room (AC-LSB-4): arc, triangle, check, pause.
+// A shape in the text color (or in `color`), plus the status word when there is room (AC-LSB-4): arc, triangle, check, pause.
 const shapes = { working: "mods/sh-side/arc.svg", blocked: "mods/sh-side/triangle.svg", done: "mods/sh-side/check.svg", idle: "mods/sh-side/pause.svg" };
 const words = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
-function mark(t, status, compact = false) {
-  const slot = h_flex().flex_none().gap(4).items_center().justify_center().text_color(t.foreground);
+function mark(t, status, compact = false, color = t.foreground) {
+  const slot = h_flex().flex_none().gap(4).items_center().justify_center().text_color(color);
   if (!shapes[status]) return slot.w(14);
   const shape = svg(shapes[status]).size(12).flex_none();
   slot.child(status === "working" ? shape.spin(900) : shape);
@@ -47,6 +31,8 @@ function helperChoices() {
 const saveHelperChoices = choices => localStorage.setItem("helpers.folded", JSON.stringify(choices));
 
 export class AgentList {
+  static mark = mark; // for the Spaces list: the exports of this file stay those of the shipped one
+
   constructor(cx, persist) {
     this.persist = persist;
     this.idleOpen = localStorage.getItem("idle.open") === "true";
@@ -149,11 +135,14 @@ export class AgentList {
   track(list, now) {
     let dirty = false;
     for (const a of list) {
-      const status = a.status === "done" ? "idle" : a.status;
+      const status = agedState(a.status);
       const previous = this.changed[a.address];
       if ((previous?.s ?? previous?.status) === status) continue;
       this.changed[a.address] = { s: status, at: now };
       dirty = true;
+    }
+    if (this.persist && (dirty || !shared(CHANGED_KEY))) {
+      setShared(CHANGED_KEY, Object.fromEntries(list.map(a => [a.address, { s: agedState(a.status), at: this.changed[a.address].at }])));
     }
     if (!dirty) return;
     const addresses = new Set(list.map(a => a.address));
@@ -182,7 +171,7 @@ export class AgentList {
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     const pic = appIcon(a.program, 15, t);
     const full = byPriority || a.pinned || archived !== null;
-    const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+    const title = full ? a.space_name || label : agentTitle(a, { label, detail });
     return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
@@ -249,30 +238,12 @@ export class AgentList {
       }
       return { ...agent, pinned: request.pinned };
     });
-    const listed = new Map(list.map(a => [a.address, a.status]));
     const store = loadArchive();
-    const families = new Map();
-    for (const k of all) {
-      if (!k.parent || k.state !== "live") continue;
-      if (listed.has(k.address) && store.agents.includes(k.address)) continue; // archived on its own: a row in Archived, not a helper
-      if (!families.has(k.parent)) families.set(k.parent, []);
-      families.get(k.parent).push(k);
-    }
-    const tree = (parent, lead = []) => {
-      const members = families.get(parent) ?? [];
-      return members.flatMap((k, i) => {
-        const last = i === members.length - 1;
-        const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);
-        return [{ terminal: k, status, lines: [...lead, last ? "└" : "├"] }, ...tree(k.address, [...lead, last ? "" : "│"])];
-      });
-    };
-    const helpers = new Map(list.map(a => [a.address, tree(a.address)]));
-    const nested = helpersIn({ agents: list, terminals: all, store });
-    const status = a => [a.status, ...helpers.get(a.address).map(k => k.status === "done" ? "idle" : k.status)]
-      .reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
+    const family = families(list, all, store);
+    const { listed, helpers } = family;
     const now = Date.now();
     this.track(list, now);
-    const drawn = list.filter(a => rail || a.pinned || !nested.has(a.address)).map(a => ({ agent: a, state: status(a) }));
+    const drawn = list.filter(a => rail || isListed(a, family)).map(a => ({ agent: a, state: family.state(a) }));
     const top = drawn.filter(({ agent }) => !isArchivedAgent(store, agent));
     const away = drawn.filter(({ agent }) => isArchivedAgent(store, agent));
     const shownHere = new Set(top.flatMap(({ agent: a }) => [a.address, ...helpers.get(a.address).map(k => k.terminal.address)]));
@@ -318,7 +289,7 @@ export class AgentList {
     return [...groups.flatMap(({ id, label, members, state }) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
-      const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
+      const top = topState(members.map(({ agent }) => agent.status));
       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
         .text_color(idle ? t.muted : t.foreground).child(div().font_medium().truncate().child(label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))

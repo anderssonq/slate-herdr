@@ -44,7 +44,9 @@ are pills, 24 or 28 px high.
 
 1. **Sidebar** (glass). A 46 px top row with the fold button, and a square "Search or run" field: it opens a popup that
    finds spaces, agents and commands in one list. **Spaces**:
-   a 10 px square with a radius of 2 in the color of the space (or its letter, an option), the name, the branch, the commits ahead. Then folders and a folded
+   a 10 px square with a radius of 2 in the color of the space (or its letter, an option), the name, the branch, the commits ahead, and for a space with agents a seal: the shape of the
+   most urgent state and the count. A press on the seal shows a 28 px row for each agent under the space, and a press on a row goes to its
+   pane. An agent that needs you shows although the space is closed. Then folders and a folded
    "Archived". **Agents**, under a divider that can be dragged: the groups Needs you, Done, Working and Idle,
    each with its count. A row has the icon of the program, the space, the task, the age and a 12 px shape. The
    footer is 32 px: the machine, the Usage pill and Settings.
@@ -146,7 +148,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 
 | Mod | What it is |
 |---|---|
-| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived and the reader of the worktrees |
+| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space and the reader of the worktrees |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
