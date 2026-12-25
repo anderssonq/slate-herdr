@@ -1,5 +1,5 @@
 // The notes tree of the Vault: 26 px rows, a chevron on folders, a right-click menu on every row and on the empty area (the
-// vault root). A pure function of the rows treeRows() gives and callbacks `on`.
+// vault root). A pure function of the rows treeRows() gives, callbacks `on` and the scroll handle.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { RADIUS, SIZE, TYPE } from "./tokens.js";
@@ -19,8 +19,8 @@ function row(t, r, on) {
     .child(div().flex_1().min_w(0).truncate().text_size(TYPE.ui).text_color(t.foreground).child(r.label));
 }
 
-export function treeView(t, rows, on) {
-  return v_flex().id("vault-tree").flex_1().min_h(0).gap(1).pb(6).overflow_y_scrollbar()
+export function treeView(t, rows, on, scroll) {
+  return v_flex().id("vault-tree").flex_1().min_h(0).gap(1).pb(6).overflow_y_scrollbar().track_scroll(scroll)
     .on_mouse_down("right", (e, cx) => on.menu({ path: "", kind: "root" }, e, cx))
     .when(rows.length === 0, (el) => el.child(stateLine(t, "Empty folder")))
     .children(rows.map((r) => row(t, r, on)));

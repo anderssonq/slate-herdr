@@ -206,6 +206,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   answer about the last folder or pane is dropped.
 - **No command evens out panes.** `sh-tabs` changes the `size.weight` of the tab in the `herdr-app` document of herdr-core: `doc.get`, then
   `doc.set` with the version it read, one JSON-RPC line each through `hc connect`. Change nothing but the weights.
+- **`TextView.markdown` has no height in its first frame,** so a scroll area around it goes back to the top. Keep the last height as `min_h`.
 - **`v_resizable` keeps its sizes by group id.** To set new sizes from code, change the id. It comes from
   `gpui-base`, not from `gpui-kit`.
 - **An `Editor` does not report a right press.** Wrap it in a `div` and listen there.

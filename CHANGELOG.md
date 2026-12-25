@@ -4,12 +4,16 @@ Versions follow [SemVer](https://semver.org): a new feature raises the second nu
 
 ## Unreleased
 
-After an update, copy the mod `sh-tabs`. Also add `cmd-shift-b` of `keys.json` to your keys. The layout and the themes
+After an update, copy these mods: `sh-vault` and `sh-tabs`. Also add `cmd-shift-b` of `keys.json` to your keys. The layout and the themes
 do not change.
 
 ### Added
 - Even out panes: every pane of the tab gets the same size. A button in the tab row (only while the tab is split), `⇧⌘B`, or
   "Even out panes" in Search or run.
+
+### Fixed
+- Vault keeps your place. The tree stays where it was when a note opens, and a note comes back to the line you were on after Edit, Save
+  and Done, or after you look at another note. Edit opens near the lines you were reading.
 
 ## 1.6.0
 

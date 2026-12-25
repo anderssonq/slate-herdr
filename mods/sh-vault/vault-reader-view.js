@@ -37,15 +37,18 @@ export function editBar(t, m, on) {
     .when(m.dirty, (el) => el.child(div().text_size(TYPE.caption).text_color(t.muted).child("Unsaved changes")));
 }
 
-// m: { note, doc (readerDoc), editing, editor, propsOpen }
+// m: { note, doc (readerDoc), editing, editor, propsOpen, place (of this note, vault-scroll.js, or null) }
 export function readerView(t, dark, m, on) {
   if (!m.note) return div().flex_1().min_h(0).flex().child(stateLine(t, "Open a note from the tree"));
   const body = m.editing
     ? div().id("vault-edit").flex_1().min_h(0).px(6).child(Editor.new(m.editor).size_full())
     : v_flex().id("vault-read").flex_1().min_h(0).gap(10).px(16).pt(12).pb(8).overflow_y_scrollbar().bg(cardFill(t, dark))
+      .when(Boolean(m.place), (el) => el.track_scroll(m.place.handle))
       .child(div().text_size(TITLE).text_color(t.foreground).child(m.doc.title))
       .when(m.doc.properties.length > 0, (el) => el.child(properties(t, m.doc, m.propsOpen, on)))
-      .child(TextView.markdown(`vault-md-${m.note}`, m.doc.markdown).selectable(true).on_link_click((url, cx) => on.link(url, cx)))
+      .child(div().flex_none().min_h(m.place && m.doc.markdown.trim() ? m.place.height : 0)
+        .child(div().id("vault-md-size").on_size_change((size, cx) => on.textHeight(m.place, size.height, cx))
+          .child(TextView.markdown(`vault-md-${m.note}`, m.doc.markdown).selectable(true).on_link_click((url, cx) => on.link(url, cx)))))
       .when(m.doc.cut, (el) => el.child(div().flex_none().text_size(TYPE.caption).text_color(t.muted).child("Showing the first 1 MB of this note.")));
   return v_flex().flex_1().min_h(0).child(body);
 }
