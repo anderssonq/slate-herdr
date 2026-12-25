@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
-## Unreleased
+## 1.7.0
 
 After an update, copy these mods: `sh-vault` and `sh-tabs`. Also add `cmd-shift-b` of `keys.json` to your keys. The layout and the themes
 do not change.
