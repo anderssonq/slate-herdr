@@ -87,6 +87,9 @@ an agent by its task, space, program or state ("needs you"), and every command. 
 a shape, not a color: a triangle, a check, a turning arc, a pause. Spaces can go in folders, and both spaces
 and agents can be archived without closing anything.
 
+**Agents in their space.** A space with agents has a seal at the right of its row: the shape of the most urgent state and how
+many there are. A press on it shows them under the space, and a press on one takes you to its pane. One that needs you shows by itself.
+
 **The pane tells you what goes on in it.** A soft light breathes on its top edge while the agent works. Two small buttons
 appear when there is something to see: the subagents at work and the changed files. A press opens them at the right.
 

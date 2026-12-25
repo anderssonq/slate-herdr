@@ -4,7 +4,8 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { closeOverlay, machines, notify, props, run, setShared, shared, spaces } from "herdr";
-import { archive, needsMark } from "./side-archive-view.js";
+import { AgentList } from "./agents.js";
+import { archive } from "./side-archive-view.js";
 import { NAME_MAX, addFolder, cleanName, folderById, folderOf, foldersRecord, listSpaces, moveSpace, readFolders, renameFolder } from "./side-folders.js";
 
 const FOLDERS_KEY = "space.folders";
@@ -81,16 +82,16 @@ export function fileNewSpaces(m, sp, now) {
   return next;
 }
 
-// `isTarget`: a space dragged over it would go in.
-export function folderRow(t, { name, depth, folded, count, needs, id }, isTarget) {
+// `state`: the most urgent one of the agents in it; a folded folder shows it. `isTarget`: a space dragged over it would go in.
+export function folderRow(t, { name, depth, folded, count, state, id }, isTarget) {
   const held = `${count} ${count === 1 ? "space" : "spaces"}`;
   return h_flex().id(`folder-${id}`).h(28).pl(indent(depth)).pr(8).gap(9).flex_none().items_center().rounded(7).text_color(t.muted)
     .when(isTarget, el => el.bg(t.selected)).when(!isTarget, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
-    .tooltip([name, held, needs ? "one needs you" : "", folded ? "click to open" : "click to fold"].filter(Boolean).join(" · "))
+    .tooltip([name, held, state === "blocked" ? "one needs you" : "", folded ? "click to open" : "click to fold"].filter(Boolean).join(" · "))
     .child(h_flex().w(15).flex_none().justify_center().child(svg("mods/workspace-chrome/folder.svg").size(14).flex_none().text_color(t.dim)))
     .child(div().flex_1().min_w(0).truncate().font_medium().child(name))
     .when(isTarget, el => el.child(div().flex_none().text_size(11).text_color(t.foreground).child("Move here")))
-    .when(folded && needs, el => el.child(needsMark(t)))
+    .when(folded && state && state !== "idle", el => el.child(AgentList.mark(t, state, true)))
     .when(folded, el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(count))))
     .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
 }

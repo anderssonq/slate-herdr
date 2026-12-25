@@ -1,6 +1,6 @@
 // Workspace spaces adapted from Herdr's shipped spaces mod. Worktrees sit under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
-// its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
+// its first terminal is in now, only where unusual: branch, ahead/behind. Its agents fold under it (space-agents.js). Click to
 // switch, right-click for its menu, drag to reorder or to file it in a folder (side-folders.js). Hover a row for
 // Archive: archived spaces wait in a folded section at the end (archive.js), never closed.
 
@@ -8,9 +8,12 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { ARCHIVE_KEY, machineOf, prunedSpaces } from "./archive.js";
+import { topState } from "./agent-rows.js";
+import { AgentList } from "./agents.js";
 import { archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 import { arrangeFolders, archiveSpace, changeFolders, fileNewSpaces, folderRow, indent, loadFolders } from "./side-folder-view.js";
 import { foldersRecord, moveFolder, moveSpace, pruneFolders, setFolded } from "./side-folders.js";
+import { agentsBySpace, agentsSeal, shownAgents, spaceAgentRow, stateOf } from "./space-agents.js";
 import { archivedRows, dropTarget, sideOrder, sideTree, storedOrder, treeRows } from "./side-order.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -37,8 +40,7 @@ function spaceLocations(sp, ps) {
   return { spaceByTab, locations };
 }
 const RAIL_CELL = 32;
-// A space's name and its git tail never shrink below this, so a short one ("api")
-// stays readable instead of turning into an ellipsis next to a long branch.
+// A space's name never shrinks below this.
 const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
@@ -112,9 +114,12 @@ function isSameOrder(a, b) {
   return a.filter((id) => inB.has(id)).every((id, i) => id === rest[i]);
 }
 
-// A space speaks up only when something in it needs you.
-function glyph(status) {
-  return status === "blocked" || status === "done" ? "●" : "·";
+// The spaces whose agents show, read fresh: another window can have changed it.
+function loadAgentsOpen() {
+  try {
+    const value = JSON.parse(localStorage.getItem("spaces.agentsOpen") ?? "[]");
+    return new Set(Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
+  } catch { return new Set(); }
 }
 
 export async function coreMachines() {
@@ -155,6 +160,8 @@ export class SpaceList {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    this.agentsOpen = new Set(); // the spaces whose agents show, read once for each drawing
+    this.agents = new Map(); // space -> its agents, read once for each drawing (agentsBySpace)
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
@@ -164,6 +171,15 @@ export class SpaceList {
 
   save(key, value) {
     if (this.persist) localStorage.setItem(key, JSON.stringify(value));
+  }
+
+  agentsIn(id) { return this.agents.get(id) ?? []; }
+
+  // A closed space leaves the stored list; one on a machine that is away stays.
+  toggleAgents(id) {
+    const open = loadAgentsOpen();
+    if (!open.delete(id)) open.add(id);
+    this.save("spaces.agentsOpen", prunedSpaces({ spaces: [...open] }, machines(), spaces()).spaces);
   }
 
   checkNew(cx) {
@@ -499,7 +515,7 @@ export class SpaceList {
     const draw = item => {
       if (item.type === "folder") return this.folder(item, t);
       const fill = markFill(t, colors[item.row.w.id]);
-      return collapsed ? this.compact(item.row, t, fill) : this.row(item, t, fill);
+      return collapsed ? this.compact(item.row, t, fill) : this.withAgents(item, t, fill);
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
@@ -581,9 +597,8 @@ export class SpaceList {
 
   // Only what's unusual, after the name: "herdr \u00b7 spike \u21912 \u21931". The repo or
   // branch goes when the name already says it (a worktree is named after its branch),
-  // and master/main go: nearly every space is on one. When the row is full, it
-  // and the name both start from their text's width and give way in proportion.
-  gitTail(g, tree, name, t) {
+  // and master/main go: nearly every space is on one.
+  gitPlace(g, tree, name) {
     const raw = g.branch ?? "detached";
     const fullName = name.toLowerCase();
     const emoji = EMOJI.exec(name)?.[0];
@@ -594,18 +609,18 @@ export class SpaceList {
     };
     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
     const repo = tree || same(g.name) ? "" : g.name;
-    const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
-    return h_flex()
-      .flex_auto()
-      .min_w(where ? SIDE_MIN : 0)
-      .gap(5)
-      .justify_end()
-      .items_center()
-      .text_size(11.5)
-      .text_color(t.dim)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).max_w(110).truncate().tooltip(where).child(where)))
-      .when(g.ahead > 0, (el) => el.child(div().flex_none().child(`\u2191${g.ahead}`)))
-      .when(g.behind > 0, (el) => el.child(div().flex_none().child(`\u2193${g.behind}`)));
+    return [repo, branch].filter(Boolean).join(" \u00b7 ");
+  }
+
+  // The place takes only what the name leaves, so the name is whole when it fits. The counts never shrink: a cut number is a wrong one.
+  gitTail(where, t) {
+    return h_flex().flex_1().min_w(0).justify_end().child(div().min_w(0).max_w(110).truncate().tooltip(where).text_size(11.5).text_color(t.dim).child(where));
+  }
+
+  gitCounts(g, t) {
+    return h_flex().flex_none().gap(5).text_size(11.5).text_color(t.dim)
+      .when(g.ahead > 0, (el) => el.child(div().child(`\u2191${g.ahead}`)))
+      .when(g.behind > 0, (el) => el.child(div().child(`\u2193${g.behind}`)));
   }
 
   // Spaces hidden from the list, of every machine; a click still shows one.
@@ -620,7 +635,9 @@ export class SpaceList {
 
   folder(item, t) {
     const here = { kind: "folder", id: item.id };
-    return this.draggable(folderRow(t, item, this.edgeOn(here) === "into"), here, item.depth, t,
+    // The active space keeps its row in a folded folder, so its agents are not hidden.
+    const state = item.needs ? "blocked" : stateOf(item.held.filter(({ w }) => !w.active).flatMap(({ w }) => this.agentsIn(w.id)));
+    return this.draggable(folderRow(t, { ...item, state }, this.edgeOn(here) === "into"), here, item.depth, t,
       () => changeFolders((m) => setFolded(m, item.id, !item.folded)))
       .on_mouse_down("right", () => openOverlay({ mod: "sh-side", kind: "popup", width: 216, height: 320, props: { menu: "folder", folder: item.id } }));
   }
@@ -630,20 +647,27 @@ export class SpaceList {
     return this.pressed !== null && isSame(this.over, here) ? this.over.target?.edge ?? null : null;
   }
 
-  // A row that can be pressed (`click`) and dropped on, and dragged when it `canMove`.
-  draggable(el, here, depth, t, click, canMove = true) {
+  // A row that can be pressed (`click`) and dropped on, and dragged when it `canMove`. `isWhole`: no agents show under it.
+  draggable(el, here, depth, t, click, canMove = true, isWhole = true) {
     const edge = this.edgeOn(here);
-    return el.relative()
+    return this.droppable(el, here, click)
       .when(canMove && isSame(this.pressed, here) && !isSame(this.over, here), (el) => el.opacity(0.5))
-      .when(edge === "before" || edge === "after", (el) => el.child(
-        div().absolute().left(indent(depth) - 8).right(0).h(2).bg(t.accent)
-          .when(edge === "after", line => line.bottom(0))
-          .when(edge === "before", line => line.top(0)),
-      ))
+      .when(edge === "before" || (edge === "after" && isWhole), (el) => el.child(this.dropLine(edge, depth, t)))
       .on_mouse_down("left", () => {
         this.pressed = here;
         this.over = here;
-      })
+      });
+  }
+
+  dropLine(edge, depth, t) {
+    return div().absolute().left(indent(depth) - 8).right(0).h(2).bg(t.accent)
+      .when(edge === "after", line => line.bottom(0))
+      .when(edge === "before", line => line.top(0));
+  }
+
+  // What is dragged can be dropped on it, as on `here`.
+  droppable(el, here, click = () => {}) {
+    return el.relative()
       .on_mouse_move((_e, cx) => {
         if (this.pressed === null || isSame(this.over, here)) return;
         this.over = { ...here, target: dropTarget({ source: this.pressed, over: here, ...this.arranged }) };
@@ -659,11 +683,31 @@ export class SpaceList {
       });
   }
 
+  // A space and the agents that show under it, as one child of the list: `activeAt` counts children. A drop on an agent is
+  // a drop on its space, and the line of a drop after the space is under the last agent.
+  withAgents(item, t, fill) {
+    const { row: { w, tree }, depth } = item;
+    const members = shownAgents(this.agentsIn(w.id), this.agentsOpen.has(w.id));
+    const row = this.row(item, t, fill);
+    if (!members.length) return row;
+    const here = { kind: "space", id: w.id };
+    const left = indent(depth) + (tree ? 46 : 24);
+    const isAfter = this.edgeOn(here) === "after";
+    return v_flex().flex_none().child(row).children(members.map((m) => this.droppable(spaceAgentRow(t, m, left), here)
+      .when(isAfter && m === members.at(-1), (el) => el.child(this.dropLine("after", depth, t)))));
+  }
+
   row({ row: r, depth }, t, fill, isArchived = false) {
     const { w, g, tree } = r;
     const on = w.active;
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
+    const where = g ? this.gitPlace(g, tree, w.name) : "";
+    const members = isArchived ? [] : this.agentsIn(w.id);
+    const open = this.agentsOpen.has(w.id);
+    // The mark of where you are goes down to the agent when its row shows.
+    const shown = shownAgents(members, open);
+    const isHere = on && !shown.some((m) => m.agent.focused);
     const el = v_flex()
       .id(`space-${w.id}`)
       .pl(indent(depth))
@@ -672,9 +716,9 @@ export class SpaceList {
       .flex_none()
       .justify_center()
       .rounded(7)
-      .when(on, (el) => el.bg(t.selected))
-      .when(!on, (el) => el.hover((s) => s.bg(t.hover)));
-    return this.draggable(el, { kind: "space", id: w.id }, depth, t, () => run("space.select", { id: w.id }), !tree && !isArchived)
+      .when(isHere, (el) => el.bg(t.selected))
+      .when(!isHere, (el) => el.hover((s) => s.bg(t.hover)));
+    return this.draggable(el, { kind: "space", id: w.id }, depth, t, () => run("space.select", { id: w.id }), !tree && !isArchived, !shown.length)
       .on_hover((over, cx) => {
         if (over) this.hovered = w.id;
         else if (this.hovered === w.id) this.hovered = null;
@@ -689,18 +733,22 @@ export class SpaceList {
           .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(10).rounded(2).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip([w.name, where].filter(Boolean).join(" \u00b7 ")).text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
+          .child(where ? this.gitTail(where, t) : div().flex_1())
+          .when(g?.ahead > 0 || g?.behind > 0, el => el.child(this.gitCounts(g, t)))
           .when(this.hovered === w.id && this.pressed === null, el => el.child(
             archiveButton(t, `space-${isArchived ? "restore" : "archive"}-${w.id}`, isArchived, () => {
               this.hovered = null; // the row leaves the pointer, and no hover-out comes
               isArchived ? restore("spaces", w.id) : archiveSpace(w.id);
-            }))),
+            })))
+          // Last, so the Archive button that comes with the pointer does not move it.
+          .when(members.length > 0, el => el.child(agentsSeal(t, w.id, members, open, () => this.toggleAgents(w.id)))),
       );
   }
 
   compact(r, t, fill) {
     const { w } = r;
+    const state = topState([w.status, ...this.agentsIn(w.id).map((m) => m.state)]);
     const emoji = EMOJI.exec(w.name)?.[0];
     return railCell(h_flex()
       .id(`space-${w.id}`)
@@ -719,7 +767,8 @@ export class SpaceList {
       .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
         : emoji ? div().text_size(14).child(emoji)
         : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
-      .child(div().absolute().right(2).text_size(10).text_color(t.foreground).child(glyph(w.status))));
+      .child(state && state !== "idle" ? div().absolute().right(-4).child(AgentList.mark(t, state, true))
+        : div().absolute().right(2).text_size(10).text_color(t.foreground).child("·")));
   }
 
   rows(t, collapsed, sp) {
@@ -747,6 +796,8 @@ export class SpaceList {
       changed = true;
     }
     if (changed) setShared("space.colors", colors);
+    this.agents = agentsBySpace();
+    this.agentsOpen = loadAgentsOpen();
     const list = this.grouped(t, collapsed, sp, ms, colors);
     return collapsed ? list : [...list, ...this.archivedSection(t, colors)];
   }

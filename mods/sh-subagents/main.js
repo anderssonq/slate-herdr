@@ -1,8 +1,9 @@
 // Subagents module of Slate Herdr: the subagents of the focused pane's agent session, Working and Finished, and the result or the steps
 // of the one pressed (AC-SUB-1 to 21). It only reads: the session and the transcripts of the agent (what the adapter in subagents-claude.js
 // reads), never a write. The one shared key is the sections record (ids and numbers, ADR-0008).
-// Render reads nothing from the host and starts work with cx.spawn. Every host call goes through one chain, so one call is in flight; a
-// cycle takes a ticket and an answer that is not the last ticket's (or is of another pane) is dropped. Colors come from theme() (ADR-0003).
+// Render reads nothing from the host and starts work with cx.spawn. Every read goes through one chain, so one call is in flight. A
+// call that never answers is given up (oneReader) and a new chain starts; a loop that stops is started again by render. A cycle takes a
+// ticket, and an answer that is not the last ticket's (or is of another pane) is dropped. Colors come from theme() (ADR-0003).
 import { View } from "gpui-kit";
 import { VirtualListScrollHandle } from "gpui-base";
 import { theme, focused, spaces, panes, terminals, layout, shared, setShared, window, checking } from "herdr";
@@ -11,13 +12,15 @@ import { isDark } from "./tokens.js";
 import { card, moduleHeader, stateLine, sectionStack } from "./ui.js";
 import { fullOn, fullProps } from "./full.js";
 import { sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
-import { WORDS, oneLine, countWorking, readSnapshot, followTarget, targetKind } from "./subagents.js";
+import { WORDS, MODULE_MS, oneLine, countWorking, oneReader, readSnapshot, followTarget, targetKind } from "./subagents.js";
 import { SPEC, specWith, storedSections, sectionsOf, queueOf, delayOf, detailFor, afterRead, resultOf, signature } from "./subagents-model.js";
 import { deps, copyResult, openTranscript } from "./subagents-host.js";
 import { listRows, listView } from "./subagents-list-view.js";
 import { detailModel, detailPane, wideView } from "./subagents-detail-view.js";
 
 const KEY = sectionsKey("subagents");
+// A loop with no turn for this long has lost its timer.
+const LOOP_LOST = 3 * MODULE_MS.idle;
 const NOTHING_PICKED = { selected: null, note: null, tab: null, failedOnly: false, step: null };
 // The sections with nothing in them: no subagent of that kind.
 const emptyOf = (rows) => {
@@ -35,20 +38,31 @@ export default class Module extends View {
     this.pane = null;
     this.remote = false;
     this.ticket = 0;
-    this.chain = Promise.resolve();
+    this.calls = oneReader(deps);
+    this.newChain();
     this.snap = null;
     this.details = {};
+    this.reading = null; // { id } of the transcript read in flight
+    this.lost = new Set(); // the transcripts whose last read got no answer: they are read after the others
     this.key = null;
     Object.assign(this, NOTHING_PICKED);
     this.sig = "";
     this.missed = false;
+    this.start(cx);
+  }
+
+  // The reading loop. A new one takes the place of the old one.
+  start(cx) {
+    const me = this.loop = { at: Date.now() };
     cx.spawn(async (cx) => {
-      for (;;) {
+      while (this.loop === me) {
+        me.at = Date.now();
         if (this.canRead()) {
           this.missed = false;
-          await this.ask(cx);
+          if (this.calls.stuck()) this.giveUp(cx);
+          if (this.jobs.size === 0) this.ask(cx); // not awaited: an answer that never comes must not stop the loop
         } else this.missed = true;
-        await cx.sleep(delayOf(this.snap?.rows));
+        await cx.sleep(this.snap ? delayOf(this.snap.rows) : MODULE_MS.busy);
       }
     });
   }
@@ -86,18 +100,39 @@ export default class Module extends View {
     this.ticket++;
     this.snap = null;
     this.details = {};
+    this.reading = null;
+    this.lost.clear();
     this.key = null;
     Object.assign(this, NOTHING_PICKED);
   }
 
   // ---- reading ----
 
+  newChain() {
+    this.chain = Promise.resolve();
+    this.jobs = new Set();
+  }
+
+  // A job of a chain that was given up does not start.
   run(job) {
-    this.chain = this.chain.then(job).catch(() => {});
+    const { jobs } = this;
+    jobs.add(job);
+    this.chain = this.chain.then(() => (jobs === this.jobs ? job() : undefined)).catch(() => {}).finally(() => jobs.delete(job));
     return this.chain;
   }
 
-  // One cycle on the chain. `cx` is the one of the spawn that awaits the answer.
+  // The call in flight is lost: the next cycle goes on a new chain. What is drawn stays; with nothing drawn the words say why.
+  giveUp(cx) {
+    this.calls.drop();
+    this.newChain();
+    if (this.reading) this.lost.add(this.reading.id);
+    this.reading = null;
+    if (this.snap) return;
+    this.snap = { kind: "words", words: WORDS.NO_ANSWER, key: null };
+    this.refresh(cx);
+  }
+
+  // One cycle on the chain. `cx` must be a long-lived one.
   ask(cx) {
     this.follow();
     const ticket = ++this.ticket;
@@ -108,9 +143,10 @@ export default class Module extends View {
     const { target, pane, remote, targetId } = this;
     const live = () => ticket === this.ticket && targetId === this.targetId;
     if (!live()) return;
-    const snap = await readSnapshot({ target, pane, remote }, deps);
+    const snap = await readSnapshot({ target, pane, remote }, this.calls.deps);
     if (!live()) return;
     this.take(snap);
+    this.refresh(cx); // the list does not wait for the transcripts
     if (snap.kind === "ok") await this.readSteps(snap, live);
     if (live()) this.refresh(cx);
   }
@@ -119,10 +155,10 @@ export default class Module extends View {
   // not be read keeps what is there; with nothing there it says the format is not readable (S9).
   take(snap) {
     if (snap.kind === "failed") {
-      if (!this.snap) this.snap = { kind: "words", words: WORDS.BAD_FORMAT, key: null };
+      if (!this.snap || this.snap.words === WORDS.NO_ANSWER) this.snap = { kind: "words", words: WORDS.BAD_FORMAT, key: null };
       return;
     }
-    if (snap.kind === "ok" && snap.key !== this.key) Object.assign(this, { details: {}, ...NOTHING_PICKED, key: snap.key });
+    if (snap.kind === "ok" && snap.key !== this.key) Object.assign(this, { details: {}, reading: null, lost: new Set(), ...NOTHING_PICKED, key: snap.key });
     this.snap = snap;
   }
 
@@ -130,13 +166,16 @@ export default class Module extends View {
   async readSteps(snap, live) {
     const rows = new Map(snap.rows.map((r) => [r.id, r]));
     const queue = queueOf({ rows: snap.rows, details: this.details, selected: this.selected, finishedOpen: isOpen(endEmptyMax(this.sections(), emptyOf(snap.rows)), "finished") });
-    for (const id of queue) {
+    for (const id of [...queue.filter((x) => !this.lost.has(x)), ...queue.filter((x) => this.lost.has(x))]) {
       const row = rows.get(id);
       const file = snap.provider.transcriptFile(snap.dir, id);
       if (!file) continue;
       const before = detailFor(this.details[id], row.size);
-      const after = await snap.provider.read({ file, detail: before, size: row.size, alive: live }, deps);
+      const mine = this.reading = { id };
+      const after = await snap.provider.read({ file, detail: before, size: row.size, alive: live }, this.calls.deps);
+      if (this.reading === mine) this.reading = null;
       if (!live()) return;
+      this.lost.delete(id);
       this.details[id] = afterRead(before, after, row.size);
     }
   }
@@ -145,8 +184,8 @@ export default class Module extends View {
   refresh(cx) {
     const sig = signature(this.model(Date.now(), this.sections()));
     if (sig === this.sig) return;
-    this.sig = sig;
     cx.notify();
+    this.sig = sig;
   }
 
   // ---- the model: everything render draws, as plain data ----
@@ -218,17 +257,17 @@ export default class Module extends View {
     if (result.text !== null) copyResult(result.text, cx);
   }
 
-  // The answer comes after the pending host call; a note shows only for the subagent it was asked for.
+  // Not on the chain: it waits for no read and no read waits for it. A note shows only for the subagent it was asked for.
   openFile(cx) {
     const { snap, selected: id } = this;
     if (snap?.kind !== "ok" || id === null) return;
-    cx.spawn((c) => this.run(async () => {
+    cx.spawn(async (c) => {
       const done = await openTranscript({ provider: snap.provider, dir: snap.dir, id });
       const note = done.ok ? null : done.reason;
       if (this.selected !== id || this.note === note) return;
       this.note = note;
       c.notify();
-    }));
+    });
   }
 
   // The record as it is drawn: without a maximize of a section that is empty.
@@ -279,6 +318,7 @@ export default class Module extends View {
 
   render(cx) {
     const t = theme(), dark = isDark(t);
+    if (Date.now() - this.loop.at > LOOP_LOST) this.start(cx);
     // A cycle skipped while hidden, or a pane that changed: read at once when it can (R177 m4).
     const changed = this.follow();
     if (!this.canRead()) this.missed = true;

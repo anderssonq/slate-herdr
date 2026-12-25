@@ -64,7 +64,7 @@ Keys.json is not in `.spec/baseline.sha256` (the merge changes it by design).
 Herdr updates replace the shipped mods. The clones do not follow. After an update:
 
 1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, `mods/sh-side` against the shipped `sheet-side`, and `mods/sh-pane` against the shipped `sheet-pane`, file by file.
-2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look, the shape marks, and in `sh-side` the folders and Archived of section 15, and in `sh-pane` the light and the buttons of section 23).
+2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, the 10 x 10 mark, the field look and its icon `slate.png`, the shape marks, and in `sh-side` the folders, Archived and the agents of a space of section 15, and in `sh-pane` the light and the buttons of section 23).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
 4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
 5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
@@ -195,8 +195,11 @@ herdr-app status                          # errors empty
 - Stores: `shared("space.folders")` and `shared("space.folders.parents")` (the format of herdr-powertools), `shared("slate-herdr.archived")` (not shared with Herdsidian). A closed space leaves them only when its machine is ready.
 - Order rule: the real order (Next space, ⌃1 to ⌃9) follows the drawn list, archived spaces last on their machine. One wanted order gets at most two batches of `space.move`, and two more only after it held for 60 seconds, so another layout that sorts in its own way cannot start a loop. After a switch from Herdsidian the order is set once again.
 - Waits: a machine keeps its order until git has answered for its new spaces (35 seconds at most), and no new batch goes out until the last one has landed (10 seconds at most). The git checks of all machines share one queue, so a machine that does not answer can delay the order of the others by that time.
+- Agents of a space (`space-agents.js`): the seal opens and closes them, kept in `localStorage` as `spaces.agentsOpen` (a list of space ids). The names and the rule of which agents have a row come from `agent-rows.js`, which holds parts that the shipped mod has in `agents.js` (`age`, `appIcon`, the ranks and the tree of helpers). Helpers that are not pinned have no row and no count here, but their state reaches their agent. The ages go from the Agents list through `shared("slate-herdr.agentsChanged")`, because `localStorage` belongs to one part of the mod. A folded folder shows the state it hides, and the narrow rail shows the shape on the space.
+- A space and its agent rows are one child of the list, because `activeAt` (the row to scroll to) counts children.
 - "New space here" files the first new space on that machine in the next 60 seconds, because the command gives no id.
-- Install: copy the whole `mods/sh-side` folder. `keys.json`, the layout and the themes do not change.
+- Install: copy the whole `mods/sh-side` folder, and `layouts/slate-herdr.json` for the border that can be dragged. `keys.json` and the themes do not change.
+- The borders that move: the rows `body` (sidebar and `work-panel`) and `work-panel` (`work` and `side-panel`) are `resizable`. The root is not, so the rail stays fixed.
 
 ## 16. Git, Wave D4a: branches, Refs and history (R132 to R135)
 
@@ -357,7 +360,8 @@ How it reads:
 - One `/bin/sh` script also reads the end records of the SubagentStop hook (below), from `~/.local/state/slate-herdr/subagents/`.
 - Pane to session by process id only: `hc get --json` gives the foreground pid, then `~/.claude/sessions/<pid>.json`. When Claude runs under a wrapper (`sh -c …`), the children of that pid are tried (`/usr/bin/pgrep -P`, two levels). The folder is never used to choose a session.
 - One `/bin/sh` script lists `~/.claude/projects/<folder>/<session>/subagents/` (one `stat` for all files); a second reads one transcript in windows of 4 MiB through `/usr/bin/jq`, from the last byte it read. The rail only lists; the module reads the selected subagent, the Working ones and, while Finished is open, the Finished ones; at most 5 transcripts not read before (or tried again after a stuck read whose size changed) are started per cycle, in that order.
-- The module reads every 2 s while something works, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
+- The module reads every 2 s while something works or before its first answer, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
+- Herdr can leave a host call with no answer for ever. `oneReader` (`lib/subagents.js`) gives it up after 5 s (an `exec`: its timeout and 5 s more; each lost call doubles the 5 s, up to 20 s) and the next read starts; a transcript whose read was lost is tried again after the others. The module, the rail and the pane header use it. With nothing drawn yet the module says "Herdr does not answer. Trying again…". When the loop of the module had no turn for 15 s, the next draw starts it again.
 - Read only. Transcript text stays in memory: it never goes to `shared.json`, a file, a log or a notice (a notice carries the type and the description). The only shared record is the sections of the module (ids and numbers).
 
 Limits:

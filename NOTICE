@@ -38,7 +38,7 @@ Version 2.0 (LICENSES/Apache-2.0.txt).
 mods/sh-side and mods/sh-tabs are modified copies of sheet-side and sheet-tabs, two mods that ship with the Herdr app 0.1.21
 (https://herdr.dev), Apache License, Version 2.0 (LICENSES/Apache-2.0.txt). mod.json of each one names its source. Changed: the files
 main.js, agents.js, menus.js and spaces.js of sh-side and main.js of sh-tabs; the other new files are ours, except
-agent-labels.js (below).
+agent-labels.js (below) and slate.png. mods/sh-side/slate.png is a modified copy of frame/welcome/herdr.png of the same app: darker, with an S on it.
 
 mods/sh-palette/main.js and mods/sh-palette/palette-commands.js are modified copies of parts of frame/palette/main.js, and
 lib/agent-labels.js (with its copies in mods/sh-side and mods/sh-palette) is a modified copy of a part of mods/sheet-side/agents.js.

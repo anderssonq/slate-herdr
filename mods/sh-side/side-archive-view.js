@@ -11,7 +11,7 @@ export const loadArchive = () => readArchive(shared(ARCHIVE_KEY));
 export const archive = (kind, id) => setShared(ARCHIVE_KEY, withArchived(shared(ARCHIVE_KEY), kind, id));
 export const restore = (kind, id) => setShared(ARCHIVE_KEY, withoutArchived(shared(ARCHIVE_KEY), kind, id));
 
-export const needsMark = (t) => svg("mods/sh-side/triangle.svg").size(12).flex_none().text_color(t.foreground);
+const needsMark = (t) => svg("mods/sh-side/triangle.svg").size(12).flex_none().text_color(t.foreground);
 
 export function archivedHeader(t, { id, count, needs, open, toggle }) {
   return h_flex().id(id).mt(4).h(26).px(8).gap(7).flex_none().items_center().rounded(7).text_size(11.5).text_color(t.muted)

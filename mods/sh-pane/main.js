@@ -6,7 +6,7 @@ import { checking, exec, hc, home, layout, panes, props, readTextFile, run, spac
 import { changedCount, statusArgs } from "./badge.js";
 import { chipsOf, folderLabel, nameOf, readable } from "./pane-model.js";
 import { panelState, routeModule } from "./panel.js";
-import { RAIL_MS, countWorking, readSnapshot, showCommands } from "./subagents.js";
+import { RAIL_MS, countWorking, oneReader, readSnapshot, showCommands } from "./subagents.js";
 import { alpha } from "./tokens.js";
 
 const WIDE = 520; // px of header from which the buttons have words
@@ -50,8 +50,8 @@ export default class Pane extends View {
     this.changes = 0;
     this.cwd = null; // the folder and the terminal that the numbers are about
     this.terminal = null;
-    this.busy = false;
-    this.again = false;
+    this.ticket = 0;
+    this.reader = oneReader({ hc, exec, readTextFile, home });
     this.chips = []; // the buttons of the last draw
     this.light = { working: false, drawn: false, lit: false };
     cx.spawn(async (cx) => {
@@ -71,30 +71,18 @@ export default class Pane extends View {
     return !checking() && Boolean(win()?.visible) && readable(p, spaces());
   }
 
-  // One run at a time. A request that comes meanwhile runs once more when it ends, so the last answer is the newest.
-  async once(task) {
-    if (this.busy) { this.again = true; return; }
-    this.busy = true;
-    try {
-      do {
-        this.again = false;
-        await task();
-      } while (this.again);
-    } finally { this.busy = false; }
-  }
-
-  // The two reads do not wait for each other: git can be slow in a big folder. Only the subagents go through once(): git has its own
+  // The two reads do not wait for each other: git can be slow in a big folder. Only the subagents go through the reader: git has its own
   // limit by folder, and an answer that never comes must not stop the next ones. `cx` must be a long-lived one.
   read(cx) {
-    return Promise.all([this.once(() => this.readSubagents(cx)), this.readChanges(cx)]);
+    return Promise.all([this.reader.once(() => this.readSubagents(cx)), this.readChanges(cx)]);
   }
 
   async readSubagents(cx) {
     const p = this.me();
     if (!this.onScreen(p)) return;
-    const { terminal } = p;
-    const snap = await readSnapshot({ target: terminal ? { terminal } : null, pane: p, remote: false }, { hc, exec, readTextFile, home });
-    if (snap.kind === "failed" || this.me()?.terminal !== terminal) return;
+    const { terminal } = p, ticket = ++this.ticket;
+    const snap = await readSnapshot({ target: terminal ? { terminal } : null, pane: p, remote: false }, this.reader.deps);
+    if (ticket !== this.ticket || snap.kind === "failed" || this.me()?.terminal !== terminal) return;
     const n = snap.kind === "ok" ? countWorking(snap.rows) : 0;
     if (n !== this.subagents) { this.subagents = n; cx.notify(); }
   }

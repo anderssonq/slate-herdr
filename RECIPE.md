@@ -44,7 +44,9 @@ are pills, 24 or 28 px high.
 
 1. **Sidebar** (glass). A 46 px top row with the fold button, and a square "Search or run" field: it opens a popup that
    finds spaces, agents and commands in one list. **Spaces**:
-   a 10 px square with a radius of 2 in the color of the space (or its letter, an option), the name, the branch, the commits ahead. Then folders and a folded
+   a 10 px square with a radius of 2 in the color of the space (or its letter, an option), the name, the branch, the commits ahead, and for a space with agents a seal: the shape of the
+   most urgent state and the count. A press on the seal shows a 28 px row for each agent under the space, and a press on a row goes to its
+   pane. An agent that needs you shows although the space is closed. Then folders and a folded
    "Archived". **Agents**, under a divider that can be dragged: the groups Needs you, Done, Working and Idle,
    each with its count. A row has the icon of the program, the space, the task, the age and a 12 px shape. The
    footer is 32 px: the machine, the Usage pill and Settings.
@@ -123,18 +125,20 @@ Deleted files go to the Trash. A save compares the file with what was loaded and
 
 ```
 root  row, window_blur, background and colors.background #00000000, terminal_opacity 0
-├ sidebar      column 268 (min 44, max 480)
-│ ├ sidebar-top     46  sh-side { part: "top" }, window_drag
-│ ├ sidebar-lists       spaces, agents: sh-side { part: "spaces" | "agents" }, min 90 each
-│ └ sidebar-footer  32  sh-usage { part: "foot" }
-├ work         column
-│ ├ tabs            46  sh-tabs, window_drag
-│ ├ work-body           sheet-left-margin (8, hidden) · sheet > main · sheet-right-margin 8
-│ └ work-bottom      8
-├ side-panel   row 348 (min 280, max 10000), padding [8, 0]
-│ ├ side-gutter-left 8  hidden, shown in full width
-│ ├ side-body           stack: files, search, changes, git, vault, subagents
-│ └ side-gutter      8
+├ body         row, resizable: the sidebar border can be dragged
+│ ├ sidebar      column 268 (min 44, max 480)
+│ │ ├ sidebar-top     46  sh-side { part: "top" }, window_drag
+│ │ ├ sidebar-lists       spaces, agents: sh-side { part: "spaces" | "agents" }, min 90 each
+│ │ └ sidebar-footer  32  sh-usage { part: "foot" }
+│ └ work-panel   row, resizable: so can the panel border
+│   ├ work         column
+│   │ ├ tabs            46  sh-tabs, window_drag
+│   │ ├ work-body           sheet-left-margin (8, hidden) · sheet > main · sheet-right-margin 8
+│   │ └ work-bottom      8
+│   └ side-panel   row 348 (min 280, max 10000), padding [8, 0]
+│     ├ side-gutter-left 8  hidden, shown in full width
+│     ├ side-body           stack: files, search, changes, git, vault, subagents
+│     └ side-gutter      8
 └ rail         40  sh-rail
 ```
 
@@ -146,7 +150,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 
 | Mod | What it is |
 |---|---|
-| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived and the reader of the worktrees |
+| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space and the reader of the worktrees |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
