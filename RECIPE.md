@@ -125,18 +125,20 @@ Deleted files go to the Trash. A save compares the file with what was loaded and
 
 ```
 root  row, window_blur, background and colors.background #00000000, terminal_opacity 0
-├ sidebar      column 268 (min 44, max 480)
-│ ├ sidebar-top     46  sh-side { part: "top" }, window_drag
-│ ├ sidebar-lists       spaces, agents: sh-side { part: "spaces" | "agents" }, min 90 each
-│ └ sidebar-footer  32  sh-usage { part: "foot" }
-├ work         column
-│ ├ tabs            46  sh-tabs, window_drag
-│ ├ work-body           sheet-left-margin (8, hidden) · sheet > main · sheet-right-margin 8
-│ └ work-bottom      8
-├ side-panel   row 348 (min 280, max 10000), padding [8, 0]
-│ ├ side-gutter-left 8  hidden, shown in full width
-│ ├ side-body           stack: files, search, changes, git, vault, subagents
-│ └ side-gutter      8
+├ body         row, resizable: the sidebar border can be dragged
+│ ├ sidebar      column 268 (min 44, max 480)
+│ │ ├ sidebar-top     46  sh-side { part: "top" }, window_drag
+│ │ ├ sidebar-lists       spaces, agents: sh-side { part: "spaces" | "agents" }, min 90 each
+│ │ └ sidebar-footer  32  sh-usage { part: "foot" }
+│ └ work-panel   row, resizable: so can the panel border
+│   ├ work         column
+│   │ ├ tabs            46  sh-tabs, window_drag
+│   │ ├ work-body           sheet-left-margin (8, hidden) · sheet > main · sheet-right-margin 8
+│   │ └ work-bottom      8
+│   └ side-panel   row 348 (min 280, max 10000), padding [8, 0]
+│     ├ side-gutter-left 8  hidden, shown in full width
+│     ├ side-body           stack: files, search, changes, git, vault, subagents
+│     └ side-gutter      8
 └ rail         40  sh-rail
 ```
 

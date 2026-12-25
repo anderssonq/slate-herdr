@@ -198,7 +198,8 @@ herdr-app status                          # errors empty
 - Agents of a space (`space-agents.js`): the seal opens and closes them, kept in `localStorage` as `spaces.agentsOpen` (a list of space ids). The names and the rule of which agents have a row come from `agent-rows.js`, which holds parts that the shipped mod has in `agents.js` (`age`, `appIcon`, the ranks and the tree of helpers). Helpers that are not pinned have no row and no count here, but their state reaches their agent. The ages go from the Agents list through `shared("slate-herdr.agentsChanged")`, because `localStorage` belongs to one part of the mod. A folded folder shows the state it hides, and the narrow rail shows the shape on the space.
 - A space and its agent rows are one child of the list, because `activeAt` (the row to scroll to) counts children.
 - "New space here" files the first new space on that machine in the next 60 seconds, because the command gives no id.
-- Install: copy the whole `mods/sh-side` folder. `keys.json`, the layout and the themes do not change.
+- Install: copy the whole `mods/sh-side` folder, and `layouts/slate-herdr.json` for the border that can be dragged. `keys.json` and the themes do not change.
+- The borders that move: the rows `body` (sidebar and `work-panel`) and `work-panel` (`work` and `side-panel`) are `resizable`. The root is not, so the rail stays fixed.
 
 ## 16. Git, Wave D4a: branches, Refs and history (R132 to R135)
 

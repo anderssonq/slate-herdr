@@ -4,11 +4,13 @@ Versions follow [SemVer](https://semver.org): a new feature raises the second nu
 
 ## Unreleased
 
-After an update, copy these mods: `sh-subagents`, `sh-rail`, `sh-pane` and `sh-side`. The layout, the keys and the themes do not change.
+After an update, copy these mods: `sh-subagents`, `sh-rail`, `sh-pane` and `sh-side`. Also copy `layouts/slate-herdr.json`. The keys and the
+themes do not change.
 
 ### Added
 - Spaces show their agents: a seal on the row says the most urgent state and how many there are. A press on it opens them under the space,
   and a press on an agent goes to its pane. One that needs you shows by itself. A folded folder and the narrow rail show the state too.
+- The border of the left sidebar can be dragged, like the one of the side panel. The rail at the right stays fixed.
 
 ### Changed
 - In a narrow sidebar the name of a space stays whole and its branch gives way.

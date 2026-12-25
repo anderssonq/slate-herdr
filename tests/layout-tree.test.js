@@ -123,12 +123,17 @@ test("AC-FND-10 the sheet holds only main", () => {
   assert.deepEqual(need(layout(), "sheet").children.map((c) => c.id), ["main"]);
 });
 
-test("AC-FND-10 only the work/panel boundary is draggable; the sidebar and rail boundaries stay fixed", () => {
-  const root = layout(), nested = need(root, "work-panel");
-  assert.deepEqual(root.children.map((c) => c.id), ["sidebar", "work-panel", "rail"]);
+// 2026-12-25: Andersson asked for the sidebar border to move too. Before, only the work/panel one did (05ffc95).
+test("AC-FND-10 the sidebar and the work/panel boundaries are draggable; the rail boundary stays fixed", () => {
+  const root = layout(), body = need(root, "body"), nested = need(root, "work-panel");
+  assert.deepEqual(root.children.map((c) => c.id), ["body", "rail"]);
   assert.equal(root.resizable, false);
+  assert.deepEqual(body.children.map((c) => c.id), ["sidebar", "work-panel"]);
+  assert.equal(body.resizable, true);
   assert.deepEqual(nested.children.map((c) => c.id), ["work", "side-panel"]);
   assert.equal(nested.resizable, true);
+  const { min, max } = need(root, "sidebar");
+  assert.deepEqual([min, max], [44, 480]);
 });
 
 // R32: "max 900" and "children side-body, side-gutter" are superseded by AC-B2-FULL-3 (ADR-0009): max >= 10000 and the hidden left gutter.

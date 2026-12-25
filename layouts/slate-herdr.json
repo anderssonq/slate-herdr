@@ -147,6 +147,11 @@
   "resizable": false,
   "children": [
     {
+      "id": "body",
+      "type": "row",
+      "resizable": true,
+      "children": [
+    {
       "id": "sidebar",
       "type": "column",
       "children": [
@@ -399,6 +404,8 @@
             "px": 0
           }
         }
+      ]
+    }
       ]
     }
       ]
