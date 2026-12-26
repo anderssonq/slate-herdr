@@ -15,7 +15,7 @@
   <line x1="12" y1="300" x2="212" y2="300" stroke="#2E2C26"/>
   <rect x="12" y="316" width="60" height="8" rx="2" fill="#6F6D66"/>
   <g fill="none" stroke="#EDECEC" stroke-width="1.5">
-    <circle cx="20" cy="344" r="5"/>
+    <path d="M14 344.500h2.500l2-4.500 3 8 2-3.500h2.500"/>
     <path d="M15 366 L25 366 L20 358 Z"/>
     <path d="M15 388 L19 392 L25 384"/>
   </g>

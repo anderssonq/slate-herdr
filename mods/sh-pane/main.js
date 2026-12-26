@@ -4,6 +4,7 @@ import { View, div, svg, image, Background, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, exec, hc, home, layout, panes, props, readTextFile, run, spaces, theme, window as win } from "herdr";
 import { changedCount, statusArgs } from "./badge.js";
+import { animated } from "./motion.js";
 import { chipsOf, folderLabel, nameOf, readable } from "./pane-model.js";
 import { panelState, routeModule } from "./panel.js";
 import { RAIL_MS, countWorking, oneReader, readSnapshot, showCommands } from "./subagents.js";
@@ -13,9 +14,10 @@ const WIDE = 520; // px of header from which the buttons have words
 const ROOM = 300; // px from which they fit beside the split, zoom and close buttons
 const SETTLE_MS = 250; // a folder must stay this long before it is read: a script can walk through many
 const levelOf = (width) => (width >= WIDE ? 2 : width >= ROOM ? 1 : 0);
-// The light: soft and still (an endless animation makes Herdr draw the whole window all the time). FADE is how long it takes to come and to leave.
+// The light: soft and still, or, with the option "Animations" on, it breathes from dim to soft and back. FADE is how long it takes to come and to leave.
 const EDGE = 8; // the corner radius of the pane in the layout: the light starts where the corner ends
 const GLOW = 0.5;
+const BREATH = { from: 0.08, to: 0.75, period: 3000 };
 const FADE = 700;
 const FULL = [[0, 0], ["100%", 0], ["100%", "100%"], [0, "100%"]];
 
@@ -110,8 +112,9 @@ export default class Pane extends View {
 
   lightLine(t) {
     const ink = t.foreground;
+    const line = div().size_full().flex().child(glow(alpha(ink, 0), ink)).child(glow(ink, alpha(ink, 0)));
     return div().absolute().top(0).left(EDGE).right(EDGE).h(2).opacity(this.light.lit ? 1 : 0).transition("opacity", FADE)
-      .child(div().size_full().flex().child(glow(alpha(ink, 0), ink)).child(glow(ink, alpha(ink, 0))).opacity(GLOW));
+      .child(animated() ? line.loop("opacity", BREATH) : line.opacity(GLOW));
   }
 
   // Focus the pane first: the modules follow the focused pane.

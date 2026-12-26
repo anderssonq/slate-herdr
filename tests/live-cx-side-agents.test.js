@@ -83,7 +83,7 @@ test("a space with no agents has no seal; a closed one with agents has the most 
   const tree = m.draw();
   assert.equal(find(tree, "agents-of-s2"), null);
   const seal = need(tree, "agents-of-s1");
-  assert.deepEqual(shapeOf(seal), ["arc"]);
+  assert.deepEqual(shapeOf(seal), ["working"]);
   assert.deepEqual(textsOf(seal), ["2"]);
   assert.deepEqual(rowsOf(tree), []);
   clean(m);
@@ -184,7 +184,7 @@ test("the Archive button of a hovered row is before the seal, so the seal does n
 test("a folded folder shows the state it hides: at work, or needs you; an open one shows none", async () => {
   const folder = (folded) => [{ id: "f1", name: "f1", folded, on: null, spaces: ["s1"] }, "s2"];
   const shapes = async (folded, status) => shapeOf(need((await boot({ list: folder(folded), agents: [agent("a1", "s1", { status })] })).draw(), "folder-f1"));
-  assert.deepEqual(await shapes(true, "working"), ["folder", "arc", "chevron-right"]);
+  assert.deepEqual(await shapes(true, "working"), ["folder", "working", "chevron-right"]);
   assert.deepEqual(await shapes(true, "blocked"), ["folder", "triangle", "chevron-right"]);
   assert.deepEqual(await shapes(true, "idle"), ["folder", "chevron-right"]);
   assert.deepEqual(await shapes(false, "working"), ["folder", "chevron-down"]);
@@ -238,7 +238,7 @@ test("the age comes from the Agents list, and an age of an earlier state is not 
 test("a folded folder does not say the state of the active space, which keeps its row", async () => {
   const m = await boot({ active: "s1", list: [{ id: "f1", name: "f1", folded: true, on: null, spaces: ["s1"] }, "s2"], agents: [agent("a1", "s1", { status: "working" })] });
   assert.deepEqual(shapeOf(need(m.draw(), "folder-f1")), ["folder", "chevron-right"]);
-  assert.deepEqual(shapeOf(need(m.draw(), "agents-of-s1")), ["arc"]);
+  assert.deepEqual(shapeOf(need(m.draw(), "agents-of-s1")), ["working"]);
   clean(m);
 });
 
