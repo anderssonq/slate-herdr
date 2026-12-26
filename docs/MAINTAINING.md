@@ -407,7 +407,7 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 ## 23. The pane header
 
 - `mods/sh-pane` is a clone of the shipped `sheet-pane`, one copy per pane. It leaves out `program_background`, which this layout does not use.
-- The light: native animations only (`loop` for the breath, `transition` for the fade in and out). It is drawn only while the agent works and 700 ms more, so an idle pane animates nothing. It replaces the turning arc of the shipped header.
+- The light: native `transition` for the fade in and out, then still. No mark of a working agent moves: one endless `loop` or `spin` makes Herdr draw the whole window about 30 times a second (`tests/subagents-spin.test.js`). It is drawn only while the agent works and 700 ms more, so an idle pane animates nothing. It replaces the turning arc of the shipped header.
 - The buttons: the subagents that work under the agent of this pane (Claude Code only, the same reader as the rail) and the changed files of its folder (the same git call as the rail, `lib/badge.js`). Below 520 px they show numbers only, and below 300 px they are not drawn: there is no room beside the other buttons.
 - A press focuses the pane first, because the modules follow the focused pane, then selects the module and shows the panel. It never hides it.
 - The buttons stay at the right edge: the split, zoom and close buttons that the pointer brings in are drawn at their left. While the pointer is on the header no new button comes or goes, and the state is at the left of them all. Keep these rules, or a press can land on Close.

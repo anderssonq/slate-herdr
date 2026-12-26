@@ -1,6 +1,7 @@
-// The arc of a Working subagent turns, as in the sidebar; a quiet one and the finished shapes stay still.
+// Nothing moves by itself while agents work: one endless native animation makes Herdr draw the whole window about 30 times a second.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 
 const stubs = await import("./support/mod-stubs.js");
 // Draws every row of the list, so the test can read them.
@@ -14,14 +15,23 @@ const spins = (row) => {
   return { icon: icon.arg, turns: icon.calls.filter(([name]) => name === "spin").map(([, args]) => args) };
 };
 
-test("the arc of a Working subagent turns once every 900 ms", () => {
-  assert.deepEqual(spins({}), { icon: ICONS.working, turns: [[900]] });
-});
-
-test("a quiet Working subagent stays still", () => {
+test("the arc of a Working subagent stays still, quiet or not", () => {
+  assert.deepEqual(spins({}), { icon: ICONS.working, turns: [] });
   assert.deepEqual(spins({ quiet: true }), { icon: ICONS.working, turns: [] });
 });
 
 test("finished, stopped and interrupted shapes stay still", () => {
   for (const state of ["finished", "stopped", "interrupted"]) assert.deepEqual(spins({ state }).turns, [], state);
+});
+
+// The bar of a page that loads in Browser may pulse: it ends when the page is there.
+test("no mod has an endless animation, but for the loading bar of Browser", () => {
+  const mods = new URL("../mods/", import.meta.url), found = [];
+  const folders = readdirSync(mods, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  for (const mod of folders) for (const name of readdirSync(new URL(`${mod}/`, mods))) {
+    if (!name.endsWith(".js")) continue;
+    const text = readFileSync(new URL(`${mod}/${name}`, mods), "utf8");
+    for (const [call] of text.matchAll(/\.(spin|loop|frames)\(/g)) found.push(`${mod}/${name} ${call}`);
+  }
+  assert.deepEqual(found, ["sh-browser/browser-bar-view.js .loop("]);
 });
