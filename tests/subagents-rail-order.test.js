@@ -1,7 +1,7 @@
-// AC-SUB-20 (pure parts), plan F1 and ADR-0022: the rail order with six modules, and storedOrder(stored, present) in lib/rail-order.js.
+// AC-SUB-20 (pure parts), plan F1 and ADR-0022: the rail order with Subagents (Browser came after it), and storedOrder(stored, present) in lib/rail-order.js.
 //   storedOrder(stored, present) -> new array   the valid ids of `stored` (known, once each, in stored order), then the ids of `present`
 //                                               that are not stored, in default order. Unknown and repeated ids are dropped.
-// readRailOrder keeps its code: a stored order of five shows Subagents last. The locked critical-rail-b3 test depends on a layout of five
+// readRailOrder keeps its code: a stored order of five shows Subagents after them, and then Browser. The locked critical-rail-b3 test depends on a layout of five
 // modules storing exactly five ids; the six-module cases are here and in live-cx-subagents-rail.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +12,7 @@ async function load(rel) {
 }
 const FIVE = ["files", "search", "changes", "git", "vault"];
 const SIX = [...FIVE, "subagents"];
+const SEVEN = [...SIX, "browser"];
 const order = () => load("lib/rail-order.js");
 const storedOrder = async () => {
   const m = await order();
@@ -19,19 +20,19 @@ const storedOrder = async () => {
   return m.storedOrder;
 };
 
-test("AC-SUB-20 the default order has Subagents last", async () => {
-  assert.deepEqual((await order()).DEFAULT_ORDER, SIX);
+test("AC-SUB-20 the default order has Subagents after the first five, and Browser last", async () => {
+  assert.deepEqual((await order()).DEFAULT_ORDER, SEVEN);
 });
 
-test("AC-SUB-20 a stored order of five keeps its order and gets Subagents last", async () => {
+test("AC-SUB-20 a stored order of five keeps its order and gets Subagents and Browser after it", async () => {
   const { readRailOrder } = await order();
-  assert.deepEqual(readRailOrder(["vault", "git", "changes", "search", "files"]), ["vault", "git", "changes", "search", "files", "subagents"]);
-  assert.deepEqual(readRailOrder(["git", "files", "vault", "changes", "search"]), ["git", "files", "vault", "changes", "search", "subagents"]);
+  assert.deepEqual(readRailOrder(["vault", "git", "changes", "search", "files"]), ["vault", "git", "changes", "search", "files", "subagents", "browser"]);
+  assert.deepEqual(readRailOrder(["git", "files", "vault", "changes", "search"]), ["git", "files", "vault", "changes", "search", "subagents", "browser"]);
 });
 
-test("AC-SUB-20 a stored order of six is used as it is", async () => {
+test("AC-SUB-20 a stored order of six keeps its order and gets Browser last", async () => {
   const { readRailOrder } = await order();
-  assert.deepEqual(readRailOrder(["subagents", "vault", "git", "changes", "search", "files"]), ["subagents", "vault", "git", "changes", "search", "files"]);
+  assert.deepEqual(readRailOrder(["subagents", "vault", "git", "changes", "search", "files"]), ["subagents", "vault", "git", "changes", "search", "files", "browser"]);
 });
 
 test("AC-SUB-20 a layout without the sixth module (a solo home, an old layout) reads five ids", async () => {

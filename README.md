@@ -16,7 +16,7 @@
 
 Slate Herdr is a layout for the [Herdr](https://herdr.dev) app. Your spaces and agents are on the left and
 your terminals are in the middle. On the right, a narrow rail opens one tool at a time: **Files, Search,
-Changes, Git, Vault** and **Subagents**. The window itself is black and white: the color comes from your code, your diffs
+Changes, Git, Vault, Subagents** and **Browser**. The window itself is black and white: the color comes from your code, your diffs
 and your icons.
 
 ![Slate Herdr: three spaces and five agents on the left, a Claude Code terminal in the middle, and the Changes module with a diff and the commit box on the right](preview.png)
@@ -59,6 +59,7 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
 | **Git** | `⇧⌘H` | History with its graph, branches, tags, stashes, compare, pull requests. |
 | **Vault** | `⇧⌘O` | Read and edit an Obsidian vault, or any folder of Markdown, with a local graph. |
 | **Subagents** | rail | See what each Claude Code subagent does, step by step, and what it handed back. |
+| **Browser** | rail | Open your local servers or any page in a real Chromium, in tabs. A press on a web link asks: here, in your browser, or copy it. |
 | **Usage** | `⇧⌘U` | See how much of your limits is gone, and if the week will last. |
 
 <table>
@@ -155,6 +156,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 |---|---|
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | Search uses `git grep`, and Replace is off. |
 | [gh](https://cli.github.com), logged in | Git shows no pull requests. |
+| [terminal-browser](https://github.com/zenbu-labs/terminal-browser) (`brew install terminal-browser`) | Browser opens no pages. |
 | The `SubagentStop` hook in [`hooks/`](hooks) | A subagent that was left behind can stay as Working. [How to add it](docs/MAINTAINING.md#the-subagentstop-hook-delivery-1b-r180-to-r184). |
 
 </details>
@@ -188,12 +190,15 @@ Mods can run programs, so here is what these do.
   replace has an Undo until Herdr restarts, unless it was very big: the review tells you before.
 - **Even out panes** changes the pane sizes in Herdr's own layout document, with `hc connect`. For a space on another machine it does
   so there.
-- **Network.** There are three uses. Git talks to your remotes: Fetch, Pull and Push. `gh` reads the open
-  pull requests while Git is open. Usage asks Anthropic for your limits.
+- **Network.** There are four uses. Git talks to your remotes: Fetch, Pull and Push. `gh` reads the open
+  pull requests while Git is open. Usage asks Anthropic for your limits. Browser loads the pages you open.
 - **Your Claude Code login.** Usage reads the token from the macOS Keychain, or from
   `~/.claude/.credentials.json`, to make that one request to `api.anthropic.com`. It runs when you point at
   Usage or open it. The token is not stored or printed. To avoid it, do not point at or open Usage, or put
   another mod in the `sidebar-footer` block of the layout.
+- **Browser has a profile of its own** in `~/.local/share/slate-browser`: it does not read the logins, history or passwords of your
+  browser. It starts when you open a page and ends when you close it or close Herdr. While it runs, programs on your Mac can drive its
+  pages through a local DevTools port, so do not leave it open on pages where that matters.
 - **Subagents only reads** the session files in `~/.claude`. Their text stays in memory.
 - **Other files of your agents.** Usage also reads the session files of Codex, Kiro and Grok, and runs
   `opencode stats`.
@@ -201,7 +206,7 @@ Mods can run programs, so here is what these do.
   optional hook writes, are in `~/.local/state/slate-herdr/`. A commit
   message you have not used yet is kept in `shared.json`, so do not type secrets in it. Picture previews are copied to your temporary folder.
 - **Your layout file.** The rail updates the glass colors in the installed layout when the system changes
-  between dark and light.
+  between dark and light. Browser adds the block of its page while one is open.
 
 ## What it is not
 
@@ -252,6 +257,7 @@ Also:
   terminal and the palette are changed copies of its own.
 - **[Herdsidian](https://github.com/anderssonq/herdsidian)**, the base of this layout. Much of the code of Files, Changes,
   Git, Vault and Usage started there.
+- **[terminal-browser](https://github.com/zenbu-labs/terminal-browser) by Zenbu Labs**, the program that draws the pages of Browser.
 - **[Cursor](https://cursor.com)**, for the look, and **[Obsidian](https://obsidian.md)**, for the way I keep my notes.
 - **[Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme)**, for the file icons.
 - Everyone who shares their work at [herdr.dev/layouts](https://herdr.dev/layouts) and

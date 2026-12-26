@@ -1,6 +1,6 @@
 // Rail button order (Wave B3, AC-B3-RAIL-1, 4). Pure: the caller reads and stores the value (setShared only).
 export const RAIL_ORDER_KEY = "slate-herdr.rail-order";
-export const DEFAULT_ORDER = ["files", "search", "changes", "git", "vault", "subagents"];
+export const DEFAULT_ORDER = ["files", "search", "changes", "git", "vault", "subagents", "browser"];
 
 // The 40 px rail: buttons 32 px, 4 px gap, 8 px of padding above the first one and 4 px at both sides.
 // The buttons sit in the middle of the strip. The gap under a button belongs to it.

@@ -3,6 +3,7 @@
 import { div, svg } from "gpui-kit";
 import { v_virtual_list, Scrollbar, TextView } from "gpui-base";
 import { TYPE } from "./tokens.js";
+import { askLink } from "./browser-link.js";
 import { Button, divider, stateLine } from "./ui.js";
 import { STATE_WORDS, WORDS } from "./subagents.js";
 import { stepRows, resultOf, resultMarkdown, failedOf, relativeText } from "./subagents-model.js";
@@ -65,7 +66,7 @@ function stepRow(t, s, on) {
 // The holder keeps the height of the text (flex_none): the box scrolls, the lines never shrink onto each other.
 const resultText = (t, m) => div().flex_none().w_full().text_size(TYPE.code).text_color(t.foreground)
   .child(TextView.markdown(`sub-md-${m.id}`, m.markdown).selectable(true).raw_html(false)
-    .on_link_click((url, cx) => { if (/^https?:/i.test(url)) cx.open_url(url); }));
+    .on_link_click((url, cx) => { if (/^https?:/i.test(url) && !askLink(url)) cx.open_url(url); }));
 
 const resultPane = (t, m) => (m.markdown === null ? stateLine(t, m.reason)
   : div().id("sub-result").flex().flex_col().flex_1().min_h(0).px(16).py(12).overflow_y_scrollbar().child(resultText(t, m)));

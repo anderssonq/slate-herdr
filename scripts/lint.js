@@ -144,7 +144,7 @@ const ALLOWED_HEX = {
   "mods/sh-side/spaces.js": ["#1b8a7e", "#c8653a", "#3f74d9", "#7461e0", "#2f8f55", "#c24f84", "#1b1b1b", "#ffffff"],
 };
 // The lib files that talk to Herdr or gpui (L14 lets them import the host); every other lib file stays pure.
-const HOST_LIB = ["ui.js", "io.js", "vault-io.js", "note-fs.js", "menu-view.js", "full.js", "worktree-bar.js"];
+const HOST_LIB = ["ui.js", "io.js", "browser-link.js", "vault-io.js", "note-fs.js", "menu-view.js", "full.js", "worktree-bar.js"];
 const pure = (r) => {
   const name = base(r);
   if (r.startsWith("lib/")) return !HOST_LIB.includes(name);
@@ -152,7 +152,7 @@ const pure = (r) => {
   return libFiles.includes(name) && !HOST_LIB.includes(name);
 };
 // L16: the module mods draw every button through Button of their ui.js copy (ADR-0006). The rail and the clones are outside.
-const MODULE_MODS = ["sh-files", "sh-search", "sh-changes", "sh-git", "sh-vault", "sh-replace", "sh-subagents"];
+const MODULE_MODS = ["sh-files", "sh-search", "sh-changes", "sh-git", "sh-vault", "sh-replace", "sh-subagents", "sh-browser"];
 const clickable = /\.id\(|\.on_click\(/;
 const roundLine = /\.rounded_full\(\)/;
 const heightLiteral = /\.h\((\d+(?:\.\d+)?)\)/;

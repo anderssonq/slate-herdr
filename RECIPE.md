@@ -2,7 +2,7 @@
 
 A black and white window for a person who runs coding agents all day. Spaces and agents are on the left, the
 terminals are in the middle, and a 40 px rail on the right opens one tool at a time beside them: Files, Search,
-Changes, Git, Vault or Subagents. The sidebars and the tab row are dark glass over the blurred desktop. The
+Changes, Git, Vault, Subagents or Browser. The sidebars and the tab row are dark glass over the blurred desktop. The
 terminal and the open module are solid cards, 8 px from the edges. Nearly everything is a warm off-white on
 almost black. The color comes from the content: code, diffs, file and program icons, and a small square for each
 space.
@@ -137,7 +137,7 @@ root  row, window_blur, background and colors.background #00000000, terminal_opa
 │   │ └ work-bottom      8
 │   └ side-panel   row 348 (min 280, max 10000), padding [8, 0]
 │     ├ side-gutter-left 8  hidden, shown in full width
-│     ├ side-body           stack: files, search, changes, git, vault, subagents
+│     ├ side-body           stack: files, search, changes, git, vault, subagents, browser (a column: its bar, and the page while one is open)
 │     └ side-gutter      8
 └ rail         40  sh-rail
 ```
@@ -154,7 +154,7 @@ Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chro
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button, and while the tab is split a button that evens out its panes |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
-| `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents` | One module each |
+| `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents`, `sh-browser` | One module each |
 | `sh-replace` | The review dialog of Replace: checks, writes, Undo |
 | `sh-palette` | The popup of "Search or run": spaces, agents and commands. No block of the layout holds it; `mod.open` shows it |
 | `sh-usage` | The footer (`part: "foot"`) and the Usage dialog (`role: "dialog"`) |

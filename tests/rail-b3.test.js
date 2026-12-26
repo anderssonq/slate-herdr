@@ -1,6 +1,6 @@
 // AC-B3-RAIL-1 and AC-B3-RAIL-4: the pure rail order model (Wave B3, feedback 2).
 // Contract chosen here (the spec names the functions, not the file): lib/rail-order.js, copied byte for byte into mods/sh-rail.
-//   RAIL_ORDER_KEY = "slate-herdr.rail-order"     DEFAULT_ORDER = ["files", "search", "changes", "git", "vault", "subagents"]
+//   RAIL_ORDER_KEY = "slate-herdr.rail-order"     DEFAULT_ORDER = ["files", "search", "changes", "git", "vault", "subagents", "browser"]
 //   readRailOrder(stored, present = DEFAULT_ORDER) -> ids     known ids in stored order, then the missing ids in default order;
 //                                                             unknown and repeated ids dropped; not an array = default;
 //                                                             ids not in `present` (a solo run without that module) skipped.
@@ -14,51 +14,51 @@ async function load(rel) {
   try { return await import(new URL(rel, root)); } catch (e) { throw new Error(`cannot load ${rel}: ${e.message}`); }
 }
 const DEFAULT = ["files", "search", "changes", "git", "vault"];
-const SIX = [...DEFAULT, "subagents"];
+const SEVEN = [...DEFAULT, "subagents", "browser"];
 
-test("AC-B3-RAIL-4 the key is slate-herdr.rail-order and the default order is Files, Search, Changes, Git, Vault, Subagents", async () => {
+test("AC-B3-RAIL-4 the key is slate-herdr.rail-order and the default order is Files, Search, Changes, Git, Vault, Subagents, Browser", async () => {
   const m = await load("lib/rail-order.js");
   assert.equal(m.RAIL_ORDER_KEY, "slate-herdr.rail-order");
-  assert.deepEqual(m.DEFAULT_ORDER, SIX);
+  assert.deepEqual(m.DEFAULT_ORDER, SEVEN);
 });
 
 test("AC-B3-RAIL-4 nothing stored gives the default order", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  for (const stored of [undefined, null]) assert.deepEqual(readRailOrder(stored), SIX);
+  for (const stored of [undefined, null]) assert.deepEqual(readRailOrder(stored), SEVEN);
 });
 
 test("AC-B3-RAIL-4 a stored full order is used as it is", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  assert.deepEqual(readRailOrder(["vault", "git", "changes", "search", "files", "subagents"]), ["vault", "git", "changes", "search", "files", "subagents"]);
-  assert.deepEqual(readRailOrder(["git", "files", "vault", "changes", "search", "subagents"]), ["git", "files", "vault", "changes", "search", "subagents"]);
+  assert.deepEqual(readRailOrder(["vault", "git", "changes", "search", "files", "subagents", "browser"]), ["vault", "git", "changes", "search", "files", "subagents", "browser"]);
+  assert.deepEqual(readRailOrder(["git", "files", "vault", "changes", "search", "subagents", "browser"]), ["git", "files", "vault", "changes", "search", "subagents", "browser"]);
 });
 
 test("AC-B3-RAIL-4 a value that is not an array is read as the default order", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  for (const stored of ["vault,git", 3, true, {}, { 0: "git" }, () => ["git"]]) assert.deepEqual(readRailOrder(stored), SIX, String(stored));
+  for (const stored of ["vault,git", 3, true, {}, { 0: "git" }, () => ["git"]]) assert.deepEqual(readRailOrder(stored), SEVEN, String(stored));
 });
 
 test("AC-B3-RAIL-4 unknown ids are dropped, known ids keep their stored order", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  assert.deepEqual(readRailOrder(["vault", "nope", "git", "toggle", 7, null, "files"]), ["vault", "git", "files", "search", "changes", "subagents"]);
+  assert.deepEqual(readRailOrder(["vault", "nope", "git", "toggle", 7, null, "files"]), ["vault", "git", "files", "search", "changes", "subagents", "browser"]);
 });
 
 test("AC-B3-RAIL-4 repeated ids count once (the first place stays)", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  assert.deepEqual(readRailOrder(["git", "git", "files", "git", "files"]), ["git", "files", "search", "changes", "vault", "subagents"]);
+  assert.deepEqual(readRailOrder(["git", "git", "files", "git", "files"]), ["git", "files", "search", "changes", "vault", "subagents", "browser"]);
 });
 
 test("AC-B3-RAIL-4 missing ids come after, in the default order", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
-  assert.deepEqual(readRailOrder(["vault"]), ["vault", "files", "search", "changes", "git", "subagents"]);
-  assert.deepEqual(readRailOrder(["git", "files"]), ["git", "files", "search", "changes", "vault", "subagents"]);
-  assert.deepEqual(readRailOrder([]), SIX);
+  assert.deepEqual(readRailOrder(["vault"]), ["vault", "files", "search", "changes", "git", "subagents", "browser"]);
+  assert.deepEqual(readRailOrder(["git", "files"]), ["git", "files", "search", "changes", "vault", "subagents", "browser"]);
+  assert.deepEqual(readRailOrder([]), SEVEN);
 });
 
-test("AC-B3-RAIL-4 a repaired order always holds each of the six ids exactly once", async () => {
+test("AC-B3-RAIL-4 a repaired order always holds each of the seven ids exactly once", async () => {
   const { readRailOrder } = await load("lib/rail-order.js");
   for (const stored of [["x"], ["vault", "vault"], ["git", "nope", "git", "files"], [null, undefined, 4], ["FILES", "Git"]]) {
-    assert.deepEqual([...readRailOrder(stored)].sort(), [...SIX].sort(), JSON.stringify(stored));
+    assert.deepEqual([...readRailOrder(stored)].sort(), [...SEVEN].sort(), JSON.stringify(stored));
   }
 });
 

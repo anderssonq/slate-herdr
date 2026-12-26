@@ -20,7 +20,7 @@ const need = (tree, id) => {
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 const GLASS_IDS = ["sidebar", "work", "side-panel", "rail"];
-const MODULES = ["files", "search", "changes", "git", "vault", "subagents"];
+const MODULES = ["files", "search", "changes", "git", "vault", "subagents", "browser"];
 const SHEET_DARK = "#14120BBD";
 
 test("AC-FND-3 the root follows the system appearance with the two theme names", () => {
@@ -150,16 +150,22 @@ test("AC-FND-10 side-panel is 348 px, min 280, max 10000 (AC-B2-FULL-3), not res
   assert.deepEqual(need(layout(), "side-gutter").size, { px: 0 });
 });
 
-test("AC-FND-10 side-body is a stack of files, search, changes, git, vault, subagents in that order, active files", () => {
+test("AC-FND-10 side-body is a stack of files, search, changes, git, vault, subagents, browser in that order, active files", () => {
   const body = need(layout(), "side-body");
   assert.equal(body.type, "stack");
   assert.equal(body.active, "files");
   assert.deepEqual(body.children.map((c) => c.id), MODULES);
 });
 
-test("AC-FND-10 each module child is a block that points to its own mod sh-<module>", () => {
+test("AC-FND-10 each module child is a block that points to its own mod sh-<module>; Browser is a column with that block alone", () => {
   const body = need(layout(), "side-body");
   for (const child of body.children) {
+    if (child.id === "browser") {
+      // The page comes under the bar only while one is open (browser-model.js withPage).
+      assert.equal(child.type, "column");
+      assert.deepEqual(child.children, [{ id: "browser-bar", type: "block", content: { mod: "sh-browser" } }]);
+      continue;
+    }
     assert.equal(child.type, "block", `${child.id} type`);
     assert.equal(child.content?.mod, `sh-${child.id}`, `${child.id} content.mod`);
   }

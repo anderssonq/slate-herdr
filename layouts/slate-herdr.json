@@ -1,6 +1,9 @@
 {
   "id": "root",
   "title": "Slate Herdr",
+  "link_handlers": [
+    "sh-browser"
+  ],
   "cloned_from": {
     "name": "main",
     "version": "0.1.21"
@@ -393,6 +396,26 @@
               "content": {
                 "mod": "sh-subagents"
               }
+            },
+            {
+              "id": "browser",
+              "type": "column",
+              "resizable": false,
+              "background": "surface",
+              "border": {
+                "width": 1,
+                "color": "border"
+              },
+              "radius": 8,
+              "children": [
+                {
+                  "id": "browser-bar",
+                  "type": "block",
+                  "content": {
+                    "mod": "sh-browser"
+                  }
+                }
+              ]
             }
           ]
         },
