@@ -68,6 +68,7 @@ export function followTarget(prev, focused, terminals) {
   return typeof prev?.terminal === "string" && list.includes(prev.terminal) ? prev : null;
 }
 
+/** @param {{ target?: any, pane?: any, remote?: any }} [at] */
 export function targetKind({ target, pane, remote } = {}) {
   if (!target || !pane) return { kind: "words", words: WORDS.NO_AGENT };
   if (remote) return { kind: "words", words: WORDS.MAC_ONLY };
@@ -120,6 +121,7 @@ const isTime = (v) => typeof v === "number" && Number.isFinite(v);
 
 // First match wins: stopped, finished, activity strictly after the process start = working, else interrupted. A missing meta or time never
 // gives Working.
+/** @param {any} meta @param {{ startedAt?: number, activityMs?: number }} [times] */
 export function stateOf(meta, { startedAt, activityMs } = {}) {
   if (meta?.stopped === true) return "stopped";
   if (meta?.finished === true) return "finished";

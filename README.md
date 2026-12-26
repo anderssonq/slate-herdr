@@ -238,6 +238,7 @@ folder. To change this one:
 
 ```sh
 npm run lint         # files, colors, shared copies, risky calls
+npm run types        # types of lib/, needs TypeScript 5 or later (tsc) in PATH
 npm test             # Node's own test runner, nothing to install
 scripts/demo.sh      # a separate window with invented data; `scripts/demo.sh stop --clean` ends it
 scripts/film.sh      # makes the pictures of this page again (ffmpeg, Chrome and terminal-browser)

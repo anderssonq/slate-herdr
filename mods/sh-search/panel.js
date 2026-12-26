@@ -34,10 +34,15 @@ export function panelState(tree) {
   };
 }
 
+/** @typedef {[name: string, args: Record<string, unknown>]} Command */
+/** @returns {Command} */
 const hide = () => ["layout.hide", { id: PANEL }];
+/** @returns {Command} */
 const show = () => ["layout.show", { id: PANEL }];
+/** @param {string} child @returns {Command} */
 const select = (child) => ["layout.select", { stack: BODY, child }];
 
+/** @returns {Command[]} */
 export function routeModule(state, want, record) {
   if (typeof want !== "string" || !state.modules.includes(want)) return [];
   if (state.hidden) return [select(want), show()];
@@ -64,13 +69,14 @@ export function headerInset(o) {
   return Math.max(floor, (left + 64) / zoom);
 }
 
+/** @returns {{ commands: Command[], record: { px: number } | null }} */
 export function routeFull(state, record) {
   if (!state.full) {
     const px = state.px ?? DEFAULT_PX;
     return {
       commands: [
         ...(state.hidden ? [show()] : []),
-        ...(state.gutter ? [["layout.show", { id: GUTTER }]] : []),
+        ...(state.gutter ? [/** @type {Command} */ (["layout.show", { id: GUTTER }])] : []),
         ["layout.resize", { id: PANEL, weight: 1 }],
         ["layout.hide", { id: WORK }],
       ],
@@ -79,11 +85,12 @@ export function routeFull(state, record) {
   }
   const saved = Number.isFinite(record?.px) ? clamp(record.px) : DEFAULT_PX;
   return {
-    commands: [["layout.show", { id: WORK }], ...(state.gutter ? [["layout.hide", { id: GUTTER }]] : []), ["layout.resize", { id: PANEL, px: saved }]],
+    commands: [["layout.show", { id: WORK }], ...(state.gutter ? [/** @type {Command} */ (["layout.hide", { id: GUTTER }])] : []), ["layout.resize", { id: PANEL, px: saved }]],
     record: null,
   };
 }
 
+/** @returns {Command[]} */
 export function routeToggle(state, record) {
   if (state.full) return [...routeFull(state, record).commands, hide()];
   return [["layout.toggle", { id: PANEL }]];

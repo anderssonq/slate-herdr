@@ -17,11 +17,11 @@ const markup = { line: [], block: [["<!--", "-->"]], words: new Set() };
 const sql = { line: ["--"], block: SLASH.block, lower: true, words: words("alter and as by create delete distinct drop exists from group insert into join limit not null on order select table union update values where") };
 
 const endings = new Map();
-for (const [grammar, list] of [
+for (const [grammar, list] of /** @type {[grammar: any, list: string][]} */ ([
   [slash, "js jsx ts tsx mjs cjs mts cts java kt cs go rs c cc cpp h hpp swift dart vue svelte"],
   [php, "php phtml"], [hash, "py rb sh bash zsh fish pl"], [css, "css scss less"],
   [data, "yml yaml toml ini"], [json, "json jsonc"], [markup, "html htm xml svg"], [sql, "sql"],
-]) {
+])) {
   for (const ending of list.split(" ")) endings.set(ending, grammar);
 }
 
