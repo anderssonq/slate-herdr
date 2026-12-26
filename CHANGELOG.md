@@ -9,7 +9,7 @@ After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-side`, `sh-
 
 ### Added
 - Browser: a real Chromium in the side panel, with tabs, an address bar, back, forward and reload. It lists the local servers that run now.
-- A press on a web link in a terminal, in Vault or in Subagents asks where to open it: here, in your browser, or copy it.
+- A `⌘`-click on a web link in a terminal, or a press on one in Vault or Subagents, asks where to open it: here, in your browser, or copy it.
 - One list: a second view of the left sidebar, with every agent and its helpers under its space. The agents that need you, then the
   pinned ones, stay in a strip on top. Two lists is still the default. Change it with the button over the sidebar, or in
   Settings → Look → Sidebar view.
