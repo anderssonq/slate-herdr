@@ -15,8 +15,7 @@ const words = { working: "Working", blocked: "Needs you", done: "Done", idle: "I
 function mark(t, status, compact = false, color = t.foreground) {
   const slot = h_flex().flex_none().gap(4).items_center().justify_center().text_color(color);
   if (!shapes[status]) return slot.w(14);
-  const shape = svg(shapes[status]).size(12).flex_none();
-  slot.child(status === "working" ? shape.spin(900) : shape);
+  slot.child(svg(shapes[status]).size(12).flex_none());
   return compact ? slot.w(14) : slot.child(div().text_size(10.5).font_semibold().child(words[status]));
 }
 

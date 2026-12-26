@@ -84,7 +84,7 @@ pace. Under it, the week as a line against the even pace.
 |---|---|---|
 | blocked | triangle | "Needs you", first |
 | done | check | "Done", until you look at it |
-| working | an arc that turns once every 900 ms | "Working" |
+| working | an open arc | "Working" |
 | idle | pause | "Idle" |
 
 A subagent of the focused pane adds one to the badge of its rail button while it works. When it finishes, a
@@ -118,7 +118,8 @@ the repo again at "yes", and does nothing when it changed. Pull is fast-forward 
 Deleted files go to the Trash. A save compares the file with what was loaded and never overwrites a newer one.
 "Send to agent" pastes a path in the prompt and does not press Enter.
 
-**Motion.** The working arc turns, and a light breathes on the top edge of a pane whose agent works. Nothing else moves by itself.
+**Motion.** No mark of a working agent moves: an endless animation makes Herdr draw the whole window all the time. The light on the top edge
+of a pane whose agent works only fades in and out. The one thing that pulses is the bar of Browser, while a page loads.
 
 ## Built from
 
@@ -153,7 +154,7 @@ Pane gaps, Sidebar view (Two lists, or One list, which hides the `agents` block)
 |---|---|
 | `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space, the one-list view and the reader of the worktrees |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button, and while the tab is split a button that evens out its panes |
-| `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
+| `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a soft light on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
 | `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents`, `sh-browser` | One module each |
 | `sh-replace` | The review dialog of Replace: checks, writes, Undo |
@@ -231,7 +232,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 - Each module key opens its module, hides it when pressed again, and switches from another one. The rail marks
   the right button, and the open module is the same after a restart.
 - `⇧⌘M` fills the window with the module, and a second press gives the same width back.
-- A blocked agent is under "Needs you" with a triangle, and a working one has an arc that turns. No status has
+- A blocked agent is under "Needs you" with a triangle, and a working one has an open arc. No status has
   a color.
 - A press on a file in Files opens it in Preview. A change made outside while you edit stops the save.
 - With one file changed, the rail shows 1, Changes draws its diff, and Stage moves it to Staged. Commit asks first.
