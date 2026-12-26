@@ -70,6 +70,7 @@ test("with two lists nothing of the one-list view is drawn: agents start closed,
   assert.deepEqual(idsOf(tree), ["space-s1", "space-s2", "agent-a2"]);
   assert.equal(find(tree, "sheet-strip"), null);
   assert.ok(!textsOf(tree).includes("Agents"));
+  assert.ok(textsOf(tree).includes("Spaces"));
   assert.equal(W.order, null, "the Agents list sets the order");
   clean(m);
 });
@@ -80,6 +81,8 @@ test("every space shows its agents and their helpers, and both counts are in the
   assert.deepEqual(idsOf(tree), ["space-s1", "agent-a1", "helper-a1-h1", "space-s2", "agent-a2"]);
   assert.deepEqual(textsOf(tree).filter((x) => ["Spaces", "Agents", "2"].includes(x)), ["Spaces", "2", "Agents", "2"]);
   assert.equal(find(tree, "sheet-strip"), null);
+  W.agents = [...W.agents, agent("a3", "s2")];
+  assert.deepEqual(textsOf(m.draw()).filter((x) => ["Spaces", "Agents", "2", "3"].includes(x)), ["Spaces", "2", "Agents", "3"], "each count is its own");
   clean(m);
 });
 
@@ -125,6 +128,10 @@ test("the keys for the next agent follow the drawn order: the strip, then the sp
   const agents = [agent("a1", "s1"), agent("a2", "s2", { status: "blocked" }), agent("a3", "s2"), agent("a4", "s3"), agent("a5", "s1")];
   const m = await boot({ ids: ["s1", "s2", "s3"], list: ["s2", "s1", "s3"], agents, archived: { spaces: ["s3"], agents: ["a5"] } });
   assert.deepEqual(W.order, ["a2", "a3", "a1"]);
+  // Here the strip is not the start of the spaces order, which is a2, a3, a1.
+  W.agents = [agent("a1", "s1", { status: "blocked" }), agent("a2", "s2"), agent("a3", "s2", { pinned: true }), agent("a4", "s3"), agent("a5", "s1")];
+  m.draw();
+  assert.deepEqual(W.order, ["a1", "a3", "a2"]);
   clean(m);
 });
 
@@ -246,8 +253,30 @@ test("a change made meanwhile is read again; a file that cannot be written opens
   clean(m);
 });
 
-test("with no settings.json yet, the file starts with the option alone", () => {
-  assert.deepEqual(JSON.parse(withView(null, "slate-herdr", "unified")), { layouts: { "slate-herdr": { sidebar_view: "unified" } } });
+test("with no settings.json yet, the file starts with the option alone", async () => {
+  const alone = { layouts: { "slate-herdr": { sidebar_view: "unified" } } };
+  assert.deepEqual(JSON.parse(withView(null, "slate-herdr", "unified")), alone);
+  const m = await boot({ part: "top", view: "split" });
+  const writes = [];
+  state.readTextFile = async () => null;
+  state.writeTextFile = async (...args) => { writes.push(args); };
+  click(m, "sheet-view");
+  await settle();
+  assert.deepEqual(writes.map(([path, text, expected]) => [path, JSON.parse(text), expected]), [["/app/settings.json", alone, null]]);
+  assert.deepEqual(state.runs, []);
+  clean(m);
+});
+
+test("a write that fails every time stops after three tries and opens Settings", async () => {
+  const m = await boot({ part: "top", view: "split" });
+  let tries = 0;
+  state.readTextFile = async () => settingsWith("split");
+  state.writeTextFile = async () => { tries++; throw new Error("changed"); };
+  click(m, "sheet-view");
+  await settle();
+  assert.equal(tries, 3);
+  assert.deepEqual(state.runs, [["app.settings", { section: "look" }]]);
+  clean(m);
 });
 
 test("the layout starts with two lists, and only the one-list choice changes it: it hides the Agents block", () => {
@@ -297,6 +326,7 @@ test("only one row is marked as where you are: the helper when it shows, else th
   const isMarked = (tree, id) => need(tree, id).calls.some(([k, a]) => k === "bg" && a[0] === "c:selected");
   const tree = m.draw();
   assert.deepEqual([isMarked(tree, "space-s1"), isMarked(tree, "helper-a1-h1")], [false, true]);
+  assert.equal(isMarked(tree, "agent-in-space-a1"), false);
   assert.equal(isMarked(click(m, "helper-fold-a1"), "space-s1"), true);
   clean(m);
 });
@@ -304,6 +334,10 @@ test("only one row is marked as where you are: the helper when it shows, else th
 test("a helper row has the shape of its state without the word", async () => {
   const m = await boot({ agents: [agent("a1", "s1")], terminals: [helper("h1", "a1")] });
   assert.deepEqual(textsOf(need(m.draw(), "helper-a1-h1")), ["h1"]);
+  const marks = () => stubs.svgPaths(need(m.draw(), "helper-a1-h1"));
+  assert.deepEqual(marks(), ["mods/sh-side/arc.svg"]);
+  W.terminals = [helper("h1", "a1", "blocked")];
+  assert.deepEqual(marks(), ["mods/sh-side/triangle.svg"]);
   clean(m);
 });
 
