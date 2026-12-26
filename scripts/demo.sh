@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Opens a second Herdr window with Slate Herdr and invented data: three projects, a vault, stand-in agents, subagents and usage.
 # It has its own HOME, app home, state folder and herdr-core session, so your spaces, terminals, settings and vault stay as they are.
+# Only its browser gets your real HOME, for the keychain; its profile, settings and sockets are its own.
 # The pictures of the README come from it (scripts/film.sh).
 #
 #   scripts/demo.sh                 start (DEMO_SIZE=1440x900 and DEMO_ZOOM=1 set the window)
@@ -24,6 +25,7 @@ mkdir -p "${dir:h}"
 dir=${dir:h:A}/${dir:t}  # the real path, so HOME matches the folders Herdr shows
 marker=$dir/.slate-herdr-demo
 home=$dir/home
+browser_run=/tmp/slate-browser-$(id -u)-$(printf %s "$dir/browser" | cksum | cut -d' ' -f1)  # the sockets: the same name as in browser.sh
 demo_env=(
   HOME="$home" PATH="$dir/bin:$PATH" HERDR_APP_HOME="$dir/app" XDG_CONFIG_HOME="$dir/cfg" XDG_STATE_HOME="$dir/st"
   XDG_DATA_HOME="$dir/share" XDG_CACHE_HOME="$dir/cache" XDG_RUNTIME_DIR="$dir/rt" HC_SESSION=shd
@@ -56,9 +58,11 @@ stop_demo() {
   [[ -f $marker ]] || return 0
   if answers; then in_demo herdr-app do app.quit >/dev/null 2>&1 || true; fi
   local f ended=0
-  for f in "$dir/app.pid" "$dir/core.pid"; do
+  for f in "$dir/app.pid" "$dir/core.pid" "$dir/site.pid"; do
     if [[ -f $f ]]; then if end_pid "$(<$f)"; then rm -f "$f"; else ended=1; fi; fi
   done
+  # A window that crashed did not end its browser. With none open this does nothing.
+  if [[ -d $dir/browser ]]; then in_demo sh "$dir/app/mods/sh-browser/browser.sh" stop >/dev/null 2>&1 || true; fi
   # Stand-in agents and core helpers can outlive both. The folder goes to awk through the environment, so awk never finds itself.
   local pids=(${(f)"$(ps -axo pid=,command= | SHD="$dir/" awk 'index($0, ENVIRON["SHD"] "agent.sh") || index($0, "--socket " ENVIRON["SHD"] "rt/") { print $1 }')"})
   if (( ${#pids} )); then kill ${pids[@]} 2>/dev/null || true; fi
@@ -70,7 +74,7 @@ case ${1:-start} in
   stop)
     if [[ ! -f $marker ]]; then print "No demo in $dir."; exit 0; fi
     stop_demo || exit 1
-    if [[ ${2:-} == --clean ]]; then rm -rf "$dir"; print "Stopped. Deleted $dir."; else print "Stopped."; fi
+    if [[ ${2:-} == --clean ]]; then rm -rf "$dir" "$browser_run"; print "Stopped. Deleted $dir."; else print "Stopped."; fi
     exit 0 ;;
   do) shift; in_demo herdr-app do "$@"; exit ;;
   shot) in_demo herdr-app shot "${${2:?usage: scripts/demo.sh shot <file>}:A}"; exit ;;
@@ -108,6 +112,12 @@ for kind in rail search subagents; do
   grep -q "attach(this, cx, \"$kind\")" "$main.new" || { print -u2 "sh-$kind has no init(_props, cx) line to attach to."; exit 1; }
   mv "$main.new" "$main"
 done
+
+# Browser: a profile of its own in the demo folder. With the false HOME, Chromium waits for ever for the keychain, so it gets the real one.
+browser=$dir/app/mods/sh-browser/browser.sh
+sed "s|^set -u\$|&; export HOME='$HOME' SLATE_BROWSER_HOME='$dir/browser'|" "$browser" > "$browser.new"
+grep -q "SLATE_BROWSER_HOME='$dir" "$browser.new" || { print -u2 "browser.sh has no set -u line to change."; exit 1; }
+mv "$browser.new" "$browser"
 
 # Dark, the welcome seen, the vault chosen, the scopes of Search on and the sections open.
 version=$(herdr-app --version | awk '{print $NF}')
@@ -176,5 +186,11 @@ open space acme-api working claude-code "Rate limit per key" api
 open tab acme-api blocked codex "Migration review" review
 open tab acme-api idle kiro-cli "Explain the index" explain
 in_demo herdr-app do tab.select '{"index":1}' >/dev/null
+
+# The web app of acme-web, for Browser: http://localhost:4321/
+(cd "$work/acme-web" && exec "${demo_run[@]}" node "$repo/scripts/demo/site.js" 4321 >"$dir/site.log" 2>&1) &
+print $! > "$dir/site.pid"
+for _ in {1..20}; do curl -fs http://localhost:4321/ 2>/dev/null | grep -q "<title>Acme dashboard" && break; sleep 0.25; done
+kill -0 "$(<"$dir/site.pid")" 2>/dev/null || print -u2 "The invented page is not there: is port 4321 in use? The rest of the demo works. See $dir/site.log"
 started=yes
 print "The demo runs in $dir. Stop it with: scripts/demo.sh stop --clean"

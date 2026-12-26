@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="960" alt="Slate Herdr in 28 seconds: the agents list, then Files, Search, Replace, Changes, Git, Vault, Subagents and Usage beside a Claude Code terminal, and a full width diff" />
+  <img src="docs/demo.gif" width="960" alt="Slate Herdr in 31 seconds: the agents list, then Files, Search, Replace, Changes, Git, Vault, Subagents, Browser and Usage beside a Claude Code terminal, and a full width diff" />
 </p>
 
-<p align="center"><sub>28 seconds, invented data. <code>scripts/demo.sh</code> opens the same window on your Mac.</sub></p>
+<p align="center"><sub>31 seconds, invented data. <code>scripts/demo.sh</code> opens the same window on your Mac.</sub></p>
 
 Slate Herdr is a layout for the [Herdr](https://herdr.dev) app. Your spaces and agents are on the left and
 your terminals are in the middle. On the right, a narrow rail opens one tool at a time: **Files, Search,
@@ -59,7 +59,7 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
 | **Git** | `⇧⌘H` | History with its graph, branches, tags, stashes, compare, pull requests. |
 | **Vault** | `⇧⌘O` | Read and edit an Obsidian vault, or any folder of Markdown, with a local graph. |
 | **Subagents** | rail | See what each Claude Code subagent does, step by step, and what it handed back. |
-| **Browser** | rail | Open your local servers or any page in a real Chromium, in tabs. A press on a web link asks: here, in your browser, or copy it. |
+| **Browser** | rail | Open your local servers or any page in a real Chromium, in tabs. A web link asks where to open: here, in your browser, or copy it. |
 | **Usage** | `⇧⌘U` | See how much of your limits is gone, and if the week will last. |
 
 <table>
@@ -81,6 +81,13 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
   </tr>
 </table>
 
+**Browser: the page, beside the agent that builds it.** A real Chromium in the side panel, with tabs, an address bar, back, forward
+and reload. While no page is open it lists the local servers that run now, so `localhost` is one press away. A `⌘`-click on a web link
+in a terminal, or a press on one in Vault or Subagents, asks where to open it: here, in your browser, or copy it. It needs
+[terminal-browser](https://github.com/zenbu-labs/terminal-browser): `brew install terminal-browser`.
+
+![Browser: a Claude Code terminal in the middle, and on the right the local page it works on, with its tab and the address localhost:4321](docs/browser.png)
+
 **One search for everything.** `⇧⌘P`, or a press on "Search or run", finds a space by its name, branch or machine,
 an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
 
@@ -90,6 +97,8 @@ and agents can be archived without closing anything.
 
 **One list, if you prefer.** The button over the sidebar, or Settings → Look → Sidebar view, joins Spaces and Agents: every space
 shows its agents and their helpers, and the ones that need you stay in a strip on top. Two lists is the default.
+
+<p align="center"><img src="docs/one-list.png" width="308" alt="The left sidebar as one list: the agent that needs you in a strip on top, then three spaces with their agents under them" /></p>
 
 **Agents in their space.** A space with agents has a seal at the right of its row: the shape of the most urgent state and how
 many there are. A press on it shows them under the space, and a press on one takes you to its pane. One that needs you shows by itself.
@@ -231,7 +240,7 @@ folder. To change this one:
 npm run lint         # files, colors, shared copies, risky calls
 npm test             # Node's own test runner, nothing to install
 scripts/demo.sh      # a separate window with invented data; `scripts/demo.sh stop --clean` ends it
-scripts/film.sh      # makes the pictures of this page again (ffmpeg and Chrome)
+scripts/film.sh      # makes the pictures of this page again (ffmpeg, Chrome and terminal-browser)
 ```
 
 The tests need Herdr installed. On a busy machine a few `live-cx` tests can fail: run those alone.

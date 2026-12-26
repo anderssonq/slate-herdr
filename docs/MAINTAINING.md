@@ -430,4 +430,4 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - After 3 s with nobody looking (another module, a covered window), a blank tab (`about:blank#slate-rest-<key>`) goes in front: the page behind it stops drawing and uses no CPU. Freezing the page by DevTools saved nothing.
 - A page that does not load is an empty white page in Chromium. The bar says why in a line of its own.
 - Web links: `link.js` takes a Cmd-click in a terminal, and `lib/browser-link.js` the links of Vault and Subagents. With no `browser` in the layout they open outside, as before.
-- The demo has a false `HOME`, and with it Chromium waits for ever for the keychain, so no web page loads there. For a walk in the demo, set the real `HOME` in the demo's copy of `browser.sh`.
+- With a false `HOME`, Chromium waits for ever for the keychain, so `scripts/demo.sh` gives the real one to its copy of `browser.sh`, with a profile in the demo folder. The demo serves an invented page on `http://localhost:4321/` (`scripts/demo/site.js`). Do not put the start page in a picture: its list shows the real servers of your Mac.

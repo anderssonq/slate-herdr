@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Makes every picture of the README from the demo (scripts/demo.sh): preview.png, docs/demo.gif and docs/<module>.png.
-# Usage: scripts/film.sh. It needs macOS, ffmpeg, Google Chrome and a screen of 1920x1080 or more.
+# Makes every picture of the README from the demo (scripts/demo.sh): preview.png, docs/demo.gif, docs/<module>.png and docs/one-list.png.
+# Usage: scripts/film.sh. It needs macOS, ffmpeg, Google Chrome, terminal-browser and a screen of 1920x1080 or more.
 # Keep the demo window in view while it runs (about 3 minutes): a covered window reads no data. It takes the keyboard when it opens.
 set -euo pipefail
 
@@ -33,6 +33,16 @@ still() {
 }
 panel() { still "$work/panel.png"; ffmpeg -v error -y -i "$work/panel.png" -vf "crop=556:1038:1236:81" -frames:v 1 "$1"; }
 
+# view <split|unified>: the option of the left sidebar, as Settings writes it.
+view() {
+  /usr/bin/jq --arg v "$1" '.layouts["slate-herdr"].sidebar_view = $v' "$DEMO_DIR/app/settings.json" > "$DEMO_DIR/app/settings.new"
+  mv "$DEMO_DIR/app/settings.new" "$DEMO_DIR/app/settings.json"
+}
+
+# Only the invented page may be in a picture: with no page open, Browser lists the real servers of this Mac.
+page_open() { sh "$DEMO_DIR/app/mods/sh-browser/browser.sh" ctl '{"id":"film","cmd":"targets"}' 2>/dev/null | grep -q "Acme dashboard"; }
+need_page() { page_open || { print -u2 "Browser does not show the invented page, so no picture is made of it."; exit 1; }; }
+
 # scene <seconds> <key> <caption>: films the window for that long, one caption below it.
 n=0 shots=0
 scene() {
@@ -51,6 +61,7 @@ scene() {
 }
 
 "$demo"
+kill -0 "$(<"$DEMO_DIR/site.pid")" 2>/dev/null || { print -u2 "Free port 4321 first: the pictures need the invented page."; exit 1; }
 api=$(cd "$DEMO_DIR/home/code/acme-api" && pwd -P) vault=$(cd "$DEMO_DIR/home/Vault" && pwd -P)
 run layout.resize '{"id":"side-panel","px":440}'
 sleep 12  # the first notice ("Codex needs you") leaves by itself
@@ -64,6 +75,11 @@ run sh-rail.vault; sleep 3; open vault "$vault/Projects/Acme API.md"; sleep 3; p
 run sh-rail.subagents; sleep 5; cue '{"pick":"a3plan"}'; sleep 3; panel "$repo/docs/subagents.png"
 run sh-usage.open; sleep 4; still "$work/usage.png"; run sh-usage.open
 ffmpeg -v error -y -i "$work/usage.png" -vf "crop=1012:714:454:244" -frames:v 1 "$repo/docs/usage.png"
+run sh-rail.browser; cue '{"browse":"http://localhost:4321/"}'
+for _ in {1..25}; do page_open && break; sleep 1; done
+need_page; sleep 3; still "$repo/docs/browser.png"
+view unified; sleep 3; still "$work/one.png"; view split
+ffmpeg -v error -y -i "$work/one.png" -vf "crop=308:480:129:81" -frames:v 1 "$repo/docs/one-list.png"
 run sh-rail.changes; sleep 4; open changes "$api/src/routes/index.ts"; sleep 3; panel "$repo/docs/changes.png"; still "$repo/preview.png"
 
 # ---- the film ----
@@ -85,6 +101,8 @@ run sh-rail.subagents; cue '{"pick":"a2review"}'; sleep 0.8
 scene 2 "" "Subagents: each step, live"
 cue '{"pick":"a3plan"}'; sleep 0.4
 scene 2 "" "Subagents: and what they handed back"
+run sh-rail.browser; sleep 1.5; need_page
+scene 3 "" "Browser: the page, beside the agent that builds it"
 run sh-usage.open; sleep 1.2
 scene 3 "⇧⌘U" "Usage: will the week last?"
 run sh-usage.open; run sh-rail.changes; run sh-rail.full; sleep 1
