@@ -43,6 +43,7 @@ export function orderPair(a, b, { aInB, bInA }) {
 export const BASES = ["refs/heads/main", "refs/remotes/origin/main", "refs/heads/master", "refs/remotes/origin/master"];
 
 // What a branch is compared with: the branch origin/HEAD points to (`head`), else main, else master. -> { name, full, sha } | null
+/** @param {{ refs?: any[], head?: string }} [repo] */
 export function baseOf({ refs, head } = {}) {
   const found = [head, ...BASES].map((full) => (refs ?? []).find((r) => r.full === full)).find(Boolean);
   return found ? { name: found.name, full: found.full, sha: found.sha } : null;

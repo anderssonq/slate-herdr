@@ -52,6 +52,7 @@ function remoteGroups(snap, targets) {
 
 // The groups to draw: Branches (the current one first, then the newest), Stashes, one for each remote, Tags.
 // A group with no row is left out. A filter (every word, in any case) opens every group it finds something in.
+/** @param {{ snap?: any, stashes?: any[] }} [read] @param {{ query?: string, folded?: any, all?: any }} [view] */
 export function refSections({ snap, stashes } = {}, { query, folded, all } = {}) {
   const words = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean), out = [];
   const add = (id, kind, label, rows) => {

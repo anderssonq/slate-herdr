@@ -138,6 +138,8 @@ export function parseRg(stdout) {
 
 // The mark of a git grep row: found again in JS from the column (bytes, from 1). Plain text: exact. Regex: a JS RegExp at that place,
 // in a try; a pattern JS cannot use, or no match there, gives no mark.
+/** @typedef {{ query?: any, case?: boolean, word?: boolean, regex?: boolean }} SearchOptions */
+/** @param {string} line @param {number} column @param {SearchOptions} opts */
 function markOf(line, column, { query, case: matchCase, word, regex }) {
   const start = indexOfByte(line, column - 1);
   const q = text(query);
@@ -157,6 +159,7 @@ function markOf(line, column, { query, case: matchCase, word, regex }) {
 }
 
 // `git grep -n --column --null`: path NUL line NUL column NUL text. A record with fewer than four fields is skipped.
+/** @param {string} stdout @param {SearchOptions} [opts] */
 export function parseGitGrep(stdout, opts = {}) {
   const out = typeof stdout === "string" ? stdout : "";
   const cut = out.length >= OUT_CAP;

@@ -158,6 +158,7 @@ Each line is accepted for v1.
 
 ```
 npm run lint
+npm run types   # types of lib/ (JSDoc); faults in the files of scripts/upstream.json are counted, not failed
 node --test <the test files you touched>
 npm run compare
 sh scripts/untouched.sh

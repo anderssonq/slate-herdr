@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fast checks in order, stops at the first failure: lint, unit suite, live-cx, locked tests.
+# Fast checks in order, stops at the first failure: lint, types, unit suite, live-cx, locked tests.
 # Exit 0 when all pass, 1 when one fails, 2 when it cannot start. It asks nothing and writes no files of its own.
 # Run it alone: a second suite at the same time makes the timing tests fail.
 cd "$(dirname "$0")/.." || exit 2
@@ -32,6 +32,8 @@ locks() {
 }
 
 step lint npm run -s lint
+# tsc is the only tool here that Node does not bring: without it the step is left out, and it says so.
+if command -v tsc >/dev/null; then step types npm run -s types; else echo "skip  types (tsc is not in PATH)"; fi
 step unit npm test
 step live-cx node --test --test-timeout=30000 tests/live-cx.test.js
 if [ -f .test-lock ]; then step locks locks; fi

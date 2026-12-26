@@ -24,6 +24,7 @@ const HOVER_OPACITY = 0.9;
 
 // The look of one Button as plain values (null = none), so Node tests read it without gpui. `pressed` is a toggle:
 // true = the secondary row, false = the outline row with muted ink. An unknown variant is secondary, an unknown size sm.
+/** @param {any} t @param {{ variant?: string, size?: string, pressed?: boolean, disabled?: any, iconOnly?: boolean }} [look] */
 export function buttonStyle(t, { variant, size, pressed, disabled, iconOnly } = {}) {
   const dim = BUTTON[size === "md" ? "md" : "sm"];
   const named = ["primary", "secondary", "outline", "ghost"].includes(variant) ? variant : "secondary";

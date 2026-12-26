@@ -11,6 +11,10 @@ const withChildren = (el, children) => children.reduce((acc, child) => (child ==
 // The one Button of every module (AC-B2-UI-1): variant primary, secondary, outline or ghost; size sm (24) or md (28);
 // `label` and/or `icon` (a path in the mod's own folder; no label = icon-only, a square). `pressed` is a toggle.
 // `disabled` is the reason text: it goes into the tooltip ("<tip>: <reason>") and the press does nothing.
+/**
+ * @param {string} id @param {any} t
+ * @param {{ label?: string, icon?: string, variant?: string, size?: string, pressed?: boolean, disabled?: any, tip?: string, onClick?: any }} [look]
+ */
 export const Button = (id, t, { label, icon, variant, size, pressed, disabled, tip, onClick } = {}) => {
   const iconOnly = icon != null && label == null;
   const s = buttonStyle(t, { variant, size, pressed, disabled: Boolean(disabled), iconOnly });
@@ -48,6 +52,7 @@ export const card = (t, dark, ...children) =>
 // The first thing in the card: 44 px, the name, a context text and the module's own buttons. With `full` = { on, onToggle }
 // the Expand button comes last (AC-B2-FULL-4). `inset` is the left padding (16 by default; more clears the window buttons).
 // `dir` is the folder of the mod's icons; it defaults to "mods/sh-<name>".
+/** @param {any} t @param {{ name?: string, context?: any, buttons?: any[], full?: any, inset?: number, dir?: string }} [head] */
 export const moduleHeader = (t, { name, context, buttons = [], full, inset, dir } = {}) => {
   const all = full
     ? [...buttons, Button("full-width", t, {
@@ -67,6 +72,10 @@ export const moduleHeader = (t, { name, context, buttons = [], full, inset, dir 
 // The header of a section (AC-B2-UI-4): 28 px, a chevron (down open, right collapsed), the title as a muted overline and
 // the section's buttons at the right. A press toggles (when `collapsible`); a double press (click_count 2) maximizes.
 // `dir` is the folder of the mod's icons (sectionStack passes it).
+/**
+ * @param {any} t
+ * @param {{ id?: string, title?: any, collapsed?: boolean, collapsible?: boolean, buttons?: any[], onToggle?: any, onMax?: any, dir?: string }} [head]
+ */
 export const sectionHeader = (t, { id, title, collapsed = false, collapsible = true, buttons = [], onToggle, onMax, dir = "lib/icons" } = {}) =>
   withChildren(
     div().id(id).flex().items_center().h(SECTION.header).flex_none().w_full().pl(8).pr(4).gap(6)
@@ -88,6 +97,7 @@ export const sectionHeader = (t, { id, title, collapsed = false, collapsible = t
 // go in as initial sizes and the group id carries the epoch, so a press that moves sizes applies them (ADR-0008). The last
 // open panel has no size (it takes the rest). `bodies[id]` is the content, `headers[id]` the props of its header.
 // `onResize(sizes, cx)` runs once per ended drag.
+/** @param {any} t @param {{ module?: string, state?: any, spec?: any[], bodies?: any, headers?: any, onResize?: any }} [stack] */
 export const sectionStack = (t, { module, state, spec, bodies = {}, headers = {}, onResize } = {}) => {
   const dir = `mods/sh-${module}`;
   const panels = panelsOf(state, spec).map((row) => {
