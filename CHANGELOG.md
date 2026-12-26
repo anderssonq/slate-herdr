@@ -4,12 +4,15 @@ Versions follow [SemVer](https://semver.org): a new feature raises the second nu
 
 ## Unreleased
 
-After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-vault` and `sh-subagents`. Also copy `layouts/slate-herdr.json`. The keys
-and the themes do not change. Browser needs `brew install terminal-browser`.
+After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-side`, `sh-vault` and `sh-subagents`. Also copy
+`layouts/slate-herdr.json`. The keys and the themes do not change. Browser needs `brew install terminal-browser`.
 
 ### Added
 - Browser: a real Chromium in the side panel, with tabs, an address bar, back, forward and reload. It lists the local servers that run now.
 - A press on a web link in a terminal, in Vault or in Subagents asks where to open it: here, in your browser, or copy it.
+- One list: a second view of the left sidebar, with every agent and its helpers under its space. The agents that need you, then the
+  pinned ones, stay in a strip on top. Two lists is still the default. Change it with the button over the sidebar, or in
+  Settings → Look → Sidebar view.
 
 ## 1.7.1
 

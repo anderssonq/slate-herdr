@@ -132,10 +132,18 @@ export class AgentList {
     });
   }
 
+  // The other view of the sidebar keeps its ages in another store, so what it saw while this one was hidden comes from shared().
   track(list, now) {
     let dirty = false;
+    const seen = shared(CHANGED_KEY) ?? {};
     for (const a of list) {
       const status = agedState(a.status);
+      const kept = seen[a.address];
+      if (kept?.s === status && Number.isFinite(kept.at) && kept.at !== this.changed[a.address]?.at) {
+        this.changed[a.address] = { s: status, at: kept.at };
+        dirty = true;
+        continue;
+      }
       const previous = this.changed[a.address];
       if ((previous?.s ?? previous?.status) === status) continue;
       this.changed[a.address] = { s: status, at: now };
@@ -160,13 +168,50 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  // `archived`: null, "agent" (on its own: it can be restored) or "space" (through its space).
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced, archived) {
-    const toggle = (_e, cx) => {
+  // Until the person chooses, the layout's option decides; a helper that needs you always shows (`forced`).
+  helperFold(a, kids, choices = helperChoices()) {
+    const forced = kids.some(k => k.status === "blocked");
+    return { forced, folded: (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced };
+  }
+
+  toggleHelpers(a, folded) {
+    return (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
       cx.notify();
     };
+  }
+
+  foldButton(t, a, members, folded, forced) {
+    return h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
+      .text_size(11.5).text_color(t.dim)
+      .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
+        .hover(s => s.bg(t.hover).text_color(t.foreground))
+        .on_click(this.toggleHelpers(a, folded)).tooltip(folded ? "Show helpers" : "Hide helpers"))
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11))
+      .when(folded, btn => btn.child(String(members.length)));
+  }
+
+  pinButton(t, a, key = a.address) {
+    return div().id(`pin-${key}`).p(2).rounded(4).flex_none().text_color(t.dim).cursor_pointer()
+      .hover(s => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(a.pinned ? "Unpin" : "Pin to the top")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.togglePin(a, cx);
+      })
+      .child(svg(`mods/workspace-chrome/${a.pinned ? "pin-off" : "pin"}.svg`).size(13));
+  }
+
+  archiveControl(t, a, archived) {
+    return archiveButton(t, `agent-${archived ? "restore" : "archive"}-${a.address}`, archived !== null, cx => {
+      this.hovered = null; // the row leaves the pointer, and no hover-out comes
+      archived ? restore("agents", a.address) : this.archive(a, cx);
+    });
+  }
+
+  // `archived`: null, "agent" (on its own: it can be restored) or "space" (through its space).
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, archived) {
     const duration = age(now - this.changed[a.address].at);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     const pic = appIcon(a.program, 15, t);
@@ -183,32 +228,14 @@ export class AgentList {
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
-        .when(members.length > 0 && !forced, icon => icon.on_click(toggle))))
+        .when(members.length > 0 && !forced, icon => icon.on_click(this.toggleHelpers(a, folded)))))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
         .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
-      .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
-        .text_size(11.5).text_color(t.dim)
-        .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
-          .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(toggle).tooltip(folded ? "Show helpers" : "Hide helpers"))
-        .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11))
-        .when(folded, btn => btn.child(String(members.length)))))
-      .when(this.hovered === a.address && archived === null, el => el.child(
-        div().id(`pin-${a.address}`).p(2).rounded(4).flex_none().text_color(t.dim).cursor_pointer()
-          .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(a.pinned ? "Unpin" : "Pin to the top")
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            this.togglePin(a, cx);
-          })
-          .child(svg(`mods/workspace-chrome/${a.pinned ? "pin-off" : "pin"}.svg`).size(13))))
-      .when(this.hovered === a.address && archived !== "space", el => el.child(
-        archiveButton(t, `agent-${archived ? "restore" : "archive"}-${a.address}`, archived !== null, cx => {
-          this.hovered = null; // the row leaves the pointer, and no hover-out comes
-          archived ? restore("agents", a.address) : this.archive(a, cx);
-        })))
+      .when(members.length > 0, el => el.child(this.foldButton(t, a, members, folded, forced)))
+      .when(this.hovered === a.address && archived === null, el => el.child(this.pinButton(t, a)))
+      .when(this.hovered === a.address && archived !== "space", el => el.child(this.archiveControl(t, a, archived)))
       .when(this.hovered !== a.address, el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration)))
       .child(mark(t, a.status, byPriority && !a.pinned && archived === null));
   }
@@ -226,7 +253,8 @@ export class AgentList {
       .child(mark(t, status, byPriority));
   }
 
-  rows(t, rail) {
+  // What every view needs before it draws: the agents with the pins being written, their families, and the ages brought up to date.
+  read() {
     const all = terminals();
     if (this.persist) this.restorePins(all);
     const list = agents().map(agent => {
@@ -239,10 +267,14 @@ export class AgentList {
       return { ...agent, pinned: request.pinned };
     });
     const store = loadArchive();
-    const family = families(list, all, store);
-    const { listed, helpers } = family;
     const now = Date.now();
     this.track(list, now);
+    return { list, store, family: families(list, all, store), changed: this.changed, now };
+  }
+
+  rows(t, rail) {
+    const { list, store, family, now } = this.read();
+    const { listed, helpers } = family;
     const drawn = list.filter(a => rail || isListed(a, family)).map(a => ({ agent: a, state: family.state(a) }));
     const top = drawn.filter(({ agent }) => !isArchivedAgent(store, agent));
     const away = drawn.filter(({ agent }) => isArchivedAgent(store, agent));
@@ -277,9 +309,7 @@ export class AgentList {
     const choices = helperChoices();
     const draw = ({ agent: a }, archived) => {
       const kids = helpers.get(a.address);
-      const forced = kids.some(k => k.status === "blocked");
-      // Until the person chooses, the layout's option decides; a helper that needs you always shows.
-      const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
+      const { folded, forced } = this.helperFold(a, kids, choices);
       return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, archived),
         ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority && archived === null)))];
     };

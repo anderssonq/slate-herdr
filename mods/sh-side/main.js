@@ -4,7 +4,9 @@ import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme,
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { FolderName } from "./side-folder-view.js";
+import { hasViews, isUnified, switchView } from "./side-view.js";
 import { SpaceList } from "./spaces.js";
+import { stripHeight } from "./unified-list.js";
 import { WorktreesWatch } from "./worktrees-watch.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
@@ -28,6 +30,8 @@ export default class SheetSide extends View {
       // One copy of this part is in the layout, and a hidden block keeps running: it reads the worktrees for the modules.
       this.worktrees = new WorktreesWatch(cx);
       this.scroll = ScrollHandle.new();
+      // For the one-list view: the Agents block is hidden there, and does not even start when Herdr opens with that view.
+      this.agents = new AgentList(cx, persist);
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
     }
@@ -53,6 +57,7 @@ export default class SheetSide extends View {
     const label = narrow ? "Expand sidebar" : sidebarMode() === "hide" ? "Hide sidebar" : "Fold sidebar";
     const toggle = this.button(t, "sheet-sidebar-toggle", "sidebar", label,
       toggleSidebar);
+    const view = hasViews() ? [this.viewButton(t)] : [];
     const hasLights = mac && !window()?.fullscreen;
     if (narrow) {
       // The bottom expand button stays clear of the native title bar at any zoom.
@@ -62,8 +67,15 @@ export default class SheetSide extends View {
 
     // The window buttons take this row's left side, so the search field sits under them.
     // pt(11): the row's middle meets the tab labels' (46 - 35/2), one line across the top.
-    if (hasLights) return h_flex().size_full().pt(11).pr(8).items_center().justify_end().child(toggle);
-    return h_flex().size_full().pt(11).pl(10).pr(8).gap(3).items_center().child(this.search(t, mac, width)).child(toggle);
+    if (hasLights) return h_flex().size_full().pt(11).pr(8).items_center().justify_end().gap(3).children(view).child(toggle);
+    return h_flex().size_full().pt(11).pl(10).pr(8).gap(3).items_center().child(this.search(t, mac, width)).children(view).child(toggle);
+  }
+
+  // It shows the view that a press gives.
+  viewButton(t) {
+    const unified = isUnified();
+    return this.button(t, "sheet-view", unified ? "mods/sh-side/view-two.svg" : "mods/sh-side/view-one.svg", unified ? "Show Spaces and Agents as two lists" : "Show spaces and agents in one list",
+      (_e, cx) => cx.spawn(switchView));
   }
 
   // "Agents 12": the window has no status row to count them. Grouped by space, no
@@ -79,6 +91,19 @@ export default class SheetSide extends View {
   heading(t, title) {
     return h_flex().h(30).flex_none().px(8).items_center().justify_between()
       .text_size(11.5).font_medium().text_color(t.dim).child(title);
+  }
+
+  // The heading of the one-list view: "Spaces 6  Agents 9".
+  unifiedTitle(t) {
+    const { spaces: spaceCount, members } = this.spaces.drawn;
+    const part = (label, n) => h_flex().gap(6).items_center().child(label).when(n > 0, el => el.child(div().opacity(0.8).child(String(n))));
+    return h_flex().gap(12).items_center().child(part("Spaces", spaceCount)).when(members.length > 0, el => el.child(part("Agents", members.length)));
+  }
+
+  railExpand(t) {
+    return h_flex().h(28).flex_none().items_center().justify_center()
+      .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")
+        .on_click(toggleSidebar).child("»"));
   }
 
   footer(t, narrow) {
@@ -115,7 +140,11 @@ export default class SheetSide extends View {
   spaceList(t, narrow, mac, width) {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
-    const spaceRows = this.spaces.rows(t, narrow, allSpaces);
+    const unified = isUnified();
+    const spaceRows = this.spaces.rows(t, narrow, allSpaces, unified ? this.agents : null);
+    // The strip takes its height from the list. That must not move the list: only a new size of the sidebar or a new view does.
+    const sized = { view: `${unified} ${narrow}`, strip: unified && !narrow ? stripHeight(this.spaces.drawn.strip) : 0 };
+    const strip = unified && !narrow ? this.spaces.attention(t) : null;
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
       this.revealed = active;
@@ -128,18 +157,22 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : "Spaces").mt(1).mx(narrow ? 0 : 8)
+      .child(this.heading(t, narrow ? "" : unified ? this.unifiedTitle(t) : "Spaces").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
+      .when(strip !== null, el => el.child(strip))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
-          if (this.spaces.activeAt < 0) return;
+          const last = this.sized;
+          this.sized = sized;
+          if (this.spaces.activeAt < 0 || (last?.view === sized.view && last.strip !== sized.strip)) return;
           this.revealSpace();
           cx.notify();
         })
         .on_mouse_up("left", (_e, cx) => this.cancelSpaceDrag(cx))
-        .children(spaceRows));
+        .children(spaceRows))
+      .when(unified && narrow, el => el.child(this.railExpand(t))); // else the Agents block has it
   }
 
   agentList(t, narrow) {
@@ -155,9 +188,7 @@ export default class SheetSide extends View {
         .child("Agents show up here once they report their status.")))
       .child(v_flex().id("sheet-agents").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").children(rows))
-      .when(narrow, el => el.child(h_flex().h(28).flex_none().items_center().justify_center()
-        .child(div().id("sheet-agents-expand").text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip("Expand sidebar")
-          .on_click(toggleSidebar).child("»"))));
+      .when(narrow, el => el.child(this.railExpand(t)));
   }
 
   render() {
@@ -171,7 +202,7 @@ export default class SheetSide extends View {
     switch (this.part) {
       case "top": return this.top(t, narrow, window()?.platform === "macos", width);
       case "foot": return this.footer(t, narrow);
-      case "agents": return this.agents ? this.agentList(t, narrow) : div().size_full();
+      case "agents": return this.agents && !isUnified() ? this.agentList(t, narrow) : div().size_full();
       default: return this.spaces ? this.spaceList(t, narrow, window()?.platform === "macos", width) : div().size_full();
     }
   }

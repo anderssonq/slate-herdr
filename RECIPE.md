@@ -49,7 +49,8 @@ are pills, 24 or 28 px high.
    pane. An agent that needs you shows although the space is closed. Then folders and a folded
    "Archived". **Agents**, under a divider that can be dragged: the groups Needs you, Done, Working and Idle,
    each with its count. A row has the icon of the program, the space, the task, the age and a 12 px shape. The
-   footer is 32 px: the machine, the Usage pill and Settings.
+   footer is 32 px: the machine, the Usage pill and Settings. An option (and a button in the top row) joins both in one list: every
+   space shows its agents and their helpers, and a strip on top, outside the scroll area, holds the agents that need you and the pinned ones.
 2. **Work.** A 46 px tab row with tabs of 30 px. The active tab has the fill of the terminal card and joins it
    with no line between them. At the right end, a button shows or hides the side panel. Below, the terminal card:
    a 32 px header (program, folder, branch, state, a button for the
@@ -144,13 +145,13 @@ root  row, window_blur, background and colors.background #00000000, terminal_opa
 
 `main` is the terminal block: header `sh-pane` 32, `surface`, radius 8, gap 1, `lone` on, focus line 1 px in
 `accent`. `sidebar`, `work`, `side-panel` and `rail` have the glass color as a hex with alpha. The options are
-Pane gaps, Sidebar button, Space marks, Helpers and Window glass (Off puts `chrome` on those four and the root).
+Pane gaps, Sidebar view (Two lists, or One list, which hides the `agents` block), Sidebar button, Space marks, Helpers and Window glass (Off puts `chrome` on those four and the root).
 
 **The mods:**
 
 | Mod | What it is |
 |---|---|
-| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space and the reader of the worktrees |
+| `sh-side` | A clone of the shipped `sheet-side`, plus shapes, folders, Archived, the agents of a space, the one-list view and the reader of the worktrees |
 | `sh-tabs` | A clone of the shipped `sheet-tabs`: joined 30 px tabs, one panel button, and while the tab is split a button that evens out its panes |
 | `sh-pane` | A clone of the shipped `sheet-pane`, the header of a terminal: a light that breathes on the top edge while the agent works, and buttons to its subagents and its changes |
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |

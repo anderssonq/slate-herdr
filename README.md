@@ -88,6 +88,9 @@ an agent by its task, space, program or state ("needs you"), and every command. 
 a shape, not a color: a triangle, a check, a turning arc, a pause. Spaces can go in folders, and both spaces
 and agents can be archived without closing anything.
 
+**One list, if you prefer.** The button over the sidebar, or Settings → Look → Sidebar view, joins Spaces and Agents: every space
+shows its agents and their helpers, and the ones that need you stay in a strip on top. Two lists is the default.
+
 **Agents in their space.** A space with agents has a seal at the right of its row: the shape of the most urgent state and how
 many there are. A press on it shows them under the space, and a press on one takes you to its pane. One that needs you shows by itself.
 
