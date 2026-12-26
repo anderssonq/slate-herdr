@@ -2,6 +2,15 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-vault` and `sh-subagents`. Also copy `layouts/slate-herdr.json`. The keys
+and the themes do not change. Browser needs `brew install terminal-browser`.
+
+### Added
+- Browser: a real Chromium in the side panel, with tabs, an address bar, back, forward and reload. It lists the local servers that run now.
+- A press on a web link in a terminal, in Vault or in Subagents asks where to open it: here, in your browser, or copy it.
+
 ## 1.7.1
 
 Nothing to copy: the mods, the layout, the themes and `keys.json` do not change.

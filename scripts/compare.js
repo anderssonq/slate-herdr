@@ -21,6 +21,8 @@ const normalize = (tree) => {
   const walk = (n) => {
     if (!n || typeof n !== "object") return;
     if (GLASS_IDS.includes(n.id) && "background" in n) n.background = GLASS;
+    // The page of the Browser is in the installed layout only while it is open.
+    if (n.id === "browser") n.children = n.children.filter((c) => c.id !== "browser-page");
     for (const c of [...(Array.isArray(n.children) ? n.children : []), ...(Array.isArray(n.floating) ? n.floating : [])]) walk(c);
   };
   walk(tree);

@@ -11,7 +11,7 @@ import { changedCount, statusArgs } from "./badge.js";
 import { isDark } from "./tokens.js";
 import { PIN_KEY, WORKTREES_KEY, changedElsewhere, listFor, placeOf, rootOf } from "./worktrees.js";
 
-const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Subagents"]];
+const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Subagents"], ["browser", "Browser"]];
 const POLL_MS = 10000;
 const DRAG_PX = 4;
 const THEME_MS = 500;

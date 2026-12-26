@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("../", import.meta.url));
 const MARKER = ".slate-herdr-solo";
-const MODULES = ["files", "search", "changes", "git", "vault", "subagents"];
+const MODULES = ["files", "search", "changes", "git", "vault", "subagents", "browser"];
 
 const below = (parent, child) => child !== parent && child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 const overlaps = (a, b) => a === b || below(a, b) || below(b, a);

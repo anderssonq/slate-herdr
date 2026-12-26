@@ -9,6 +9,7 @@ import {
 } from "herdr";
 import { isDark } from "./tokens.js";
 import { fullProps } from "./full.js";
+import { askLink } from "./browser-link.js";
 import { Button, card, moduleHeader, sectionStack } from "./ui.js";
 import { base, hidden, leafOf, linkTarget, resolve } from "./notes.js";
 import { canSend, pickAgent } from "./agent-send.js";
@@ -337,9 +338,9 @@ export default class Vault extends View {
     cx.notify();
   }
 
-  // A click in the reader: a wikilink (a note: URL) opens the note; a web link goes to the system.
+  // A click in the reader: a wikilink (a note: URL) opens the note; a web link asks where to open.
   link(url, cx) {
-    if (/^https?:/i.test(url)) return cx.open_url?.(url);
+    if (/^https?:/i.test(url)) return askLink(url) || cx.open_url?.(url);
     if (!url.startsWith("note:") || !this.note) return;
     const target = linkTarget(url);
     this.follow({ target, path: resolve(this.all, this.note, target) }, cx);
