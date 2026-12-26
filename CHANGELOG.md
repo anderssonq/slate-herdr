@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
-## Unreleased
+## 1.8.0
 
 After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-side`, `sh-vault` and `sh-subagents`. Also copy
 `layouts/slate-herdr.json`. The keys and the themes do not change. Browser needs `brew install terminal-browser`.
