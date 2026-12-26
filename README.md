@@ -92,7 +92,7 @@ in a terminal, or a press on one in Vault or Subagents, asks where to open it: h
 an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
 
 **Agents by what they need.** The list on the left groups them: Needs you, Done, Working, Idle. The state is
-a shape, not a color: a triangle, a check, an open arc, a pause. Spaces can go in folders, and both spaces
+a shape, not a color: a triangle, a check, a pulse, a pause. Spaces can go in folders, and both spaces
 and agents can be archived without closing anything.
 
 **One list, if you prefer.** The button over the sidebar, or Settings → Look → Sidebar view, joins Spaces and Agents: every space
@@ -115,6 +115,9 @@ review it from where you are. Nothing switches by itself: a dot tells you that a
 
 **Glass, dark and light.** The desktop shows blurred behind the sidebars, while terminals and modules stay
 solid. The theme follows the system. Settings → Look turns the glass off.
+
+**Still by default.** The marks of a working agent do not move, because an endless animation makes Herdr draw the whole window all the
+time. If you prefer them alive, turn them on in Settings → Look → Animations: an arc turns in place of the pulse, and the light of the pane breathes.
 
 <details>
 <summary><b>Usage, up close</b></summary>

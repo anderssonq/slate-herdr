@@ -4,18 +4,20 @@ import { agents, machines, terminals, panes, focused, spaces, hc, run, shared, s
 import { ARCHIVE_KEY, isArchivedAgent, machineOf, prunedAgents } from "./archive.js";
 import { helperName, labelsFor } from "./agent-labels.js";
 import { CHANGED_KEY, age, agedState, agentTitle, appIcon, families, isListed, topState, urgency } from "./agent-rows.js";
+import { workingMark } from "./motion.js";
 import { archive, archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
-// A shape in the text color (or in `color`), plus the status word when there is room (AC-LSB-4): arc, triangle, check, pause.
-const shapes = { working: "mods/sh-side/arc.svg", blocked: "mods/sh-side/triangle.svg", done: "mods/sh-side/check.svg", idle: "mods/sh-side/pause.svg" };
+// A shape in the text color (or in `color`), plus the status word when there is room (AC-LSB-4): pulse, triangle, check, pause.
+const shapes = { working: "mods/sh-side/working.svg", blocked: "mods/sh-side/triangle.svg", done: "mods/sh-side/check.svg", idle: "mods/sh-side/pause.svg" };
 const words = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
 function mark(t, status, compact = false, color = t.foreground) {
   const slot = h_flex().flex_none().gap(4).items_center().justify_center().text_color(color);
   if (!shapes[status]) return slot.w(14);
-  slot.child(svg(shapes[status]).size(12).flex_none());
+  const shape = status === "working" ? workingMark(shapes.working, "mods/sh-side/turning.svg") : svg(shapes[status]);
+  slot.child(shape.size(12).flex_none());
   return compact ? slot.w(14) : slot.child(div().text_size(10.5).font_semibold().child(words[status]));
 }
 

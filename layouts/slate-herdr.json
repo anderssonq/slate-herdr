@@ -133,6 +133,22 @@
         }
       ]
     },
+    "animations": {
+      "kind": "choice",
+      "label": "Animations",
+      "description": "An arc that turns for Working, and a pane light that breathes. On uses more CPU while an agent works.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "on",
+          "label": "On"
+        }
+      ]
+    },
     "glass": {
       "kind": "choice",
       "label": "Window glass",

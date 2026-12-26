@@ -335,7 +335,7 @@ test("a helper row has the shape of its state without the word", async () => {
   const m = await boot({ agents: [agent("a1", "s1")], terminals: [helper("h1", "a1")] });
   assert.deepEqual(textsOf(need(m.draw(), "helper-a1-h1")), ["h1"]);
   const marks = () => stubs.svgPaths(need(m.draw(), "helper-a1-h1"));
-  assert.deepEqual(marks(), ["mods/sh-side/arc.svg"]);
+  assert.deepEqual(marks(), ["mods/sh-side/working.svg"]);
   W.terminals = [helper("h1", "a1", "blocked")];
   assert.deepEqual(marks(), ["mods/sh-side/triangle.svg"]);
   clean(m);

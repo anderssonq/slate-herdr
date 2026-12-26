@@ -94,7 +94,7 @@ Mods use only the closed color names. No red, green or yellow for status. Lint r
 
 - Shipped `sheet-side` space mark: 9 x 9 px, radius 3.
 - `sh-side` space mark: 10 x 10 px, radius 2 (AC-LSB-2).
-- Agent status shapes (arc, triangle, check, pause): 12 px, drawn in the text color.
+- Agent status shapes (pulse, triangle, check, pause): 12 px, drawn in the text color.
 
 ## 8. Layout, preview and solo runs
 
@@ -407,11 +407,12 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 ## 23. The pane header
 
 - `mods/sh-pane` is a clone of the shipped `sheet-pane`, one copy per pane. It leaves out `program_background`, which this layout does not use.
-- The light: native `transition` for the fade in and out, then still. No mark of a working agent moves: one endless `loop` or `spin` makes Herdr draw the whole window about 30 times a second (`tests/subagents-spin.test.js`). It is drawn only while the agent works and 700 ms more, so an idle pane animates nothing. It replaces the turning arc of the shipped header.
+- The light: native `transition` for the fade in and out, then still. No mark of a working agent moves unless the option `animations` is `on` (`lib/motion.js`: an arc turns in place of the pulse, and the light breathes with a `loop`): one endless `loop` or `spin` makes Herdr draw the whole window about 30 times a second (`tests/subagents-spin.test.js`). It is drawn only while the agent works and 700 ms more, so an idle pane animates nothing. It replaces the turning arc of the shipped header.
 - The buttons: the subagents that work under the agent of this pane (Claude Code only, the same reader as the rail) and the changed files of its folder (the same git call as the rail, `lib/badge.js`). Below 520 px they show numbers only, and below 300 px they are not drawn: there is no room beside the other buttons.
 - A press focuses the pane first, because the modules follow the focused pane, then selects the module and shows the panel. It never hides it.
 - The buttons stay at the right edge: the split, zoom and close buttons that the pointer brings in are drawn at their left. While the pointer is on the header no new button comes or goes, and the state is at the left of them all. Keep these rules, or a press can land on Close.
 - It reads the subagents every 5 s and git every 10 s (panes of one folder share the answer), and only a pane on screen (the shown tab, not behind a zoomed pane), on this Mac, in a visible window. A covered window reads nothing, so a new pane can show no buttons until you look at it.
+- Install of the option `animations`: copy the whole `mods/sh-pane`, `sh-side`, `sh-tabs`, `sh-subagents` and `sh-git` (its running checks use the pulse) folders, and the option from `layouts/slate-herdr.json`. With an older layout the marks stay still.
 
 ## 24. Worktrees
 

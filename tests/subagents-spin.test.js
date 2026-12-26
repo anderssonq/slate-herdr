@@ -1,4 +1,4 @@
-// Nothing moves by itself while agents work: one endless native animation makes Herdr draw the whole window about 30 times a second.
+// Nothing moves by itself while agents work, unless the option "Animations" is on (motion.test.js): one endless native animation makes Herdr draw the whole window about 30 times a second.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -15,7 +15,7 @@ const spins = (row) => {
   return { icon: icon.arg, turns: icon.calls.filter(([name]) => name === "spin").map(([, args]) => args) };
 };
 
-test("the arc of a Working subagent stays still, quiet or not", () => {
+test("the pulse of a Working subagent stays still, quiet or not", () => {
   assert.deepEqual(spins({}), { icon: ICONS.working, turns: [] });
   assert.deepEqual(spins({ quiet: true }), { icon: ICONS.working, turns: [] });
 });
@@ -25,7 +25,8 @@ test("finished, stopped and interrupted shapes stay still", () => {
 });
 
 // The bar of a page that loads in Browser may pulse: it ends when the page is there.
-test("no mod has an endless animation, but for the loading bar of Browser", () => {
+// The others are behind the option: the turn of motion.js, and the light of the pane.
+test("no mod has an endless animation, but for the loading bar of Browser and what the option turns on", () => {
   const mods = new URL("../mods/", import.meta.url), found = [];
   const folders = readdirSync(mods, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   for (const mod of folders) for (const name of readdirSync(new URL(`${mod}/`, mods))) {
@@ -33,5 +34,6 @@ test("no mod has an endless animation, but for the loading bar of Browser", () =
     const text = readFileSync(new URL(`${mod}/${name}`, mods), "utf8");
     for (const [call] of text.matchAll(/\.(spin|loop|frames)\(/g)) found.push(`${mod}/${name} ${call}`);
   }
-  assert.deepEqual(found, ["sh-browser/browser-bar-view.js .loop("]);
+  const turns = ["pane", "side", "subagents", "tabs"].map((mod) => `sh-${mod}/motion.js .spin(`);
+  assert.deepEqual(found.sort(), ["sh-browser/browser-bar-view.js .loop(", "sh-pane/main.js .loop(", ...turns].sort());
 });

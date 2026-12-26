@@ -98,11 +98,11 @@ test("AC-LSB-4 the status mark is a shape in the text color, with no status colo
   assert.match(body, /svg\(/, "the mark is an svg shape");
 });
 
-test("AC-LSB-4 the clone holds 4 shape files (arc, triangle, check, pause) that draw in the text color", () => {
+test("AC-LSB-4 the clone holds the shape files (pulse, triangle, check, pause, and the arc that turns), which draw in the text color", () => {
   if (!existsSync(repo("mods/sh-side"))) throw new Error("mods/sh-side does not exist yet (the orchestrator runs mod.clone sheet-side, U8)");
   const svgs = readdirSync(repo("mods/sh-side")).filter((n) => n.endsWith(".svg"));
-  const shape = svgs.filter((n) => /arc|spin|working|triangle|blocked|check|done|pause|idle/i.test(n));
-  assert.ok(shape.length >= 4, `expected 4 status shape svg files, found: ${shape.join(", ") || "none"}`);
+  const shape = svgs.filter((n) => /turning|working|triangle|blocked|check|done|pause|idle/i.test(n));
+  assert.ok(shape.length >= 5, `expected 5 status shape svg files, found: ${shape.join(", ") || "none"}`);
   for (const n of svgs) {
     const text = clone(n);
     assert.doesNotMatch(text, /#[0-9a-f]{3,8}\b|rgb\(/i, `${n} holds a fixed color (it must use currentColor)`);
