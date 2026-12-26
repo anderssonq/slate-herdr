@@ -2,6 +2,22 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.9.0
+
+After an update, copy these mods: `sh-pane`, `sh-side`, `sh-tabs`, `sh-subagents` and `sh-git`. Also copy `layouts/slate-herdr.json` and
+its picture, `layouts/slate-herdr.svg`. The keys and the themes do not change.
+
+### Added
+- Settings → Look → Animations, Off by default. On brings back the arc that turns and the light that breathes while an agent works.
+
+### Changed
+- A working agent has a still pulse in place of the arc that turned: in the sidebar, the tabs and Subagents. The running checks of Git use
+  it too. The light of the pane is still.
+- Herdr uses less CPU while an agent works: in the demo window, from 13-20 % to 3-5 %.
+
+### For contributors
+- `npm run types` checks the types of `lib/` with TypeScript. The mods are still plain JavaScript, with no build step.
+
 ## 1.8.0
 
 After an update, copy these mods: `sh-browser` (new), `sh-rail`, `sh-side`, `sh-vault` and `sh-subagents`. Also copy
