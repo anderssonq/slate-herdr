@@ -8,8 +8,8 @@ const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 export const urgency = status => rank[status] ?? 0;
 export const topState = states => states.reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
 
-// shared() key: agent address -> { s: state, at: when it got it }. The Agents list writes it: localStorage belongs to one
-// part of the mod, so the Spaces list cannot read that of the Agents list.
+// shared() key: agent address -> { s: state, at: when it got it }. The AgentList of the view that shows writes it:
+// localStorage belongs to one part of the mod, so the other part cannot read it.
 export const CHANGED_KEY = "slate-herdr.agentsChanged";
 // The state an age is kept for: Done and Idle are one.
 export const agedState = status => status === "done" ? "idle" : status;

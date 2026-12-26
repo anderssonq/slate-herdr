@@ -62,6 +62,29 @@
         }
       }
     },
+    "sidebar_view": {
+      "kind": "choice",
+      "label": "Sidebar view",
+      "description": "Spaces and Agents as two lists, or one list with the agents under their space.",
+      "default": "split",
+      "choices": [
+        {
+          "value": "split",
+          "label": "Two lists"
+        },
+        {
+          "value": "unified",
+          "label": "One list"
+        }
+      ],
+      "set": {
+        "unified": {
+          "agents": {
+            "hidden": true
+          }
+        }
+      }
+    },
     "sidebar_button": {
       "kind": "choice",
       "label": "Sidebar button",

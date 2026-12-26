@@ -6,15 +6,16 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, setAgentOrder, watchFolder, window, checking, layoutOptions } from "herdr";
 import { ARCHIVE_KEY, machineOf, prunedSpaces } from "./archive.js";
 import { topState } from "./agent-rows.js";
 import { AgentList } from "./agents.js";
 import { archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 import { arrangeFolders, archiveSpace, changeFolders, fileNewSpaces, folderRow, indent, loadFolders } from "./side-folder-view.js";
 import { foldersRecord, moveFolder, moveSpace, pruneFolders, setFolded } from "./side-folders.js";
-import { agentsBySpace, agentsSeal, shownAgents, spaceAgentRow, stateOf } from "./space-agents.js";
+import { agentMembers, agentsSeal, bySpace, shownAgents, spaceAgentRow, stateOf } from "./space-agents.js";
 import { archivedRows, dropTarget, sideOrder, sideTree, storedOrder, treeRows } from "./side-order.js";
+import { isWhereYouAre, strip, stripMembers, unifiedAgentRows } from "./unified-list.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -114,10 +115,13 @@ function isSameOrder(a, b) {
   return a.filter((id) => inB.has(id)).every((id, i) => id === rest[i]);
 }
 
-// The spaces whose agents show, read fresh: another window can have changed it.
-function loadAgentsOpen() {
+// The spaces whose agents the person opened (two lists: they start closed) or folded (one list: they start open).
+const OPENED = "spaces.agentsOpen";
+const FOLDED = "spaces.agentsFolded";
+// Read fresh: another window can have changed it.
+function loadSpaceIds(key) {
   try {
-    const value = JSON.parse(localStorage.getItem("spaces.agentsOpen") ?? "[]");
+    const value = JSON.parse(localStorage.getItem(key) ?? "[]");
     return new Set(Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
   } catch { return new Set(); }
 }
@@ -160,8 +164,12 @@ export class SpaceList {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
-    this.agentsOpen = new Set(); // the spaces whose agents show, read once for each drawing
-    this.agents = new Map(); // space -> its agents, read once for each drawing (agentsBySpace)
+    this.agentList = null; // the AgentList behind the one-list view (unified-list.js); null: the two lists
+    this.toggled = new Set(); // the spaces the person opened or folded (OPENED, FOLDED), read once for each drawing
+    this.agents = new Map(); // space -> its agents, read once for each drawing (bySpace)
+    this.awayAgents = []; // the agents archived on their own, read with them
+    this.order = []; // every space id in the drawn order, the archived ones last on their machine
+    this.drawn = { spaces: 0, members: [], strip: { needs: [], pinned: [] } }; // the one-list view as last drawn, without Archived
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
@@ -177,10 +185,13 @@ export class SpaceList {
 
   // A closed space leaves the stored list; one on a machine that is away stays.
   toggleAgents(id) {
-    const open = loadAgentsOpen();
-    if (!open.delete(id)) open.add(id);
-    this.save("spaces.agentsOpen", prunedSpaces({ spaces: [...open] }, machines(), spaces()).spaces);
+    const key = this.agentList ? FOLDED : OPENED;
+    const ids = loadSpaceIds(key);
+    if (!ids.delete(id)) ids.add(id);
+    this.save(key, prunedSpaces({ spaces: [...ids] }, machines(), spaces()).spaces);
   }
+
+  isOpen(id) { return this.toggled.has(id) !== Boolean(this.agentList); }
 
   checkNew(cx) {
     const now = Date.now();
@@ -464,7 +475,8 @@ export class SpaceList {
     }
     const trees = new Map(machineNames.map((machine) => [machine, sideTree({ rows, folders, archived, machine })]));
     this.arranged = { rows, folders, archived };
-    this.setOrder(sp, movable, sideOrder({ rows, folders, archived, machines: machineNames.map((name) => ({ name })), trees }), now);
+    this.order = sideOrder({ rows, folders, archived, machines: machineNames.map((name) => ({ name })), trees });
+    this.setOrder(sp, movable, this.order, now);
     return trees;
   }
 
@@ -627,10 +639,37 @@ export class SpaceList {
   archivedSection(t, colors) {
     const { rows, archived } = this.arranged;
     const hidden = archivedRows(rows, archived).filter((row) => this.shown.has(row.w.id));
-    if (!hidden.length) return [];
-    const head = archivedHeader(t, { id: "spaces-archived", count: hidden.length, needs: hidden.some((row) => row.w.status === "blocked"),
+    // With one list, the agents have no Archived section of their own.
+    const away = this.agentList ? this.awayAgents : [];
+    if (!hidden.length && !away.length) return [];
+    const inside = (row) => (this.agentList ? this.agentsIn(row.w.id) : []);
+    const head = archivedHeader(t, { id: "spaces-archived", count: hidden.length + away.length,
+      needs: hidden.some((row) => row.w.status === "blocked" || stateOf(inside(row)) === "blocked") || stateOf(away) === "blocked",
       open: this.archivedOpen, toggle: () => { this.archivedOpen = !this.archivedOpen; } });
-    return [head, ...(this.archivedOpen ? hidden.map((row) => this.row({ row, depth: 0 }, t, markFill(t, colors[row.w.id]), true)) : [])];
+    if (!this.archivedOpen) return [head];
+    return [head,
+      ...hidden.flatMap((row) => [this.row({ row, depth: 0 }, t, markFill(t, colors[row.w.id]), true),
+        ...inside(row).flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0) + 24, "space"))]),
+      ...away.flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0), "agent"))];
+  }
+
+  // Keeps what the title and the strip say. The keys for the next agent follow the drawing: the strip, then the spaces.
+  noteDrawn() {
+    const { spaces: archived } = this.arranged.archived;
+    const ids = this.order.filter((id) => !archived.includes(id));
+    const members = ids.flatMap((id) => this.agentsIn(id)), top = stripMembers(members);
+    this.drawn = { spaces: ids.length, members, strip: top };
+    setAgentOrder([...new Set([...top.needs, ...top.pinned, ...members].map((m) => m.agent.address))]);
+  }
+
+  // The strip over the one-list view; null when no agent needs you and none is pinned.
+  attention(t) {
+    const rows = new Map(this.arranged.rows.map((row) => [row.w.id, row]));
+    const placeOf = (a) => {
+      const row = rows.get(a.space);
+      return [a.space_name, row?.g ? this.gitPlace(row.g, row.tree, row.w.name) : "", machineOf(a.space)].filter(Boolean).join(" \u00b7 ");
+    };
+    return strip(t, this.agentList, this.drawn.strip, placeOf);
   }
 
   folder(item, t) {
@@ -687,14 +726,15 @@ export class SpaceList {
   // a drop on its space, and the line of a drop after the space is under the last agent.
   withAgents(item, t, fill) {
     const { row: { w, tree }, depth } = item;
-    const members = shownAgents(this.agentsIn(w.id), this.agentsOpen.has(w.id));
+    const members = shownAgents(this.agentsIn(w.id), this.isOpen(w.id));
     const row = this.row(item, t, fill);
     if (!members.length) return row;
     const here = { kind: "space", id: w.id };
     const left = indent(depth) + (tree ? 46 : 24);
     const isAfter = this.edgeOn(here) === "after";
-    return v_flex().flex_none().child(row).children(members.map((m) => this.droppable(spaceAgentRow(t, m, left), here)
-      .when(isAfter && m === members.at(-1), (el) => el.child(this.dropLine("after", depth, t)))));
+    const rows = members.flatMap((m) => (this.agentList ? unifiedAgentRows(t, this.agentList, m, left) : [spaceAgentRow(t, m, left)]));
+    return v_flex().flex_none().child(row).children(rows.map((el, i) => this.droppable(el, here)
+      .when(isAfter && i === rows.length - 1, (el) => el.child(this.dropLine("after", depth, t)))));
   }
 
   row({ row: r, depth }, t, fill, isArchived = false) {
@@ -704,10 +744,11 @@ export class SpaceList {
     const letters = lettersOn();
     const where = g ? this.gitPlace(g, tree, w.name) : "";
     const members = isArchived ? [] : this.agentsIn(w.id);
-    const open = this.agentsOpen.has(w.id);
+    const open = this.isOpen(w.id);
     // The mark of where you are goes down to the agent when its row shows.
     const shown = shownAgents(members, open);
-    const isHere = on && !shown.some((m) => m.agent.focused);
+    const isHead = this.agentList !== null && members.length > 0; // with one list, a space is the heading of its agents
+    const isHere = on && !shown.some((m) => (this.agentList ? isWhereYouAre(this.agentList, m) : m.agent.focused));
     const el = v_flex()
       .id(`space-${w.id}`)
       .pl(indent(depth))
@@ -733,7 +774,7 @@ export class SpaceList {
           .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(10).rounded(2).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip([w.name, where].filter(Boolean).join(" \u00b7 ")).text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().tooltip([w.name, where].filter(Boolean).join(" \u00b7 ")).text_color(on || isHead ? t.foreground : t.muted).when(isHead, el => el.font_semibold()).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .child(where ? this.gitTail(where, t) : div().flex_1())
           .when(g?.ahead > 0 || g?.behind > 0, el => el.child(this.gitCounts(g, t)))
           .when(this.hovered === w.id && this.pressed === null, el => el.child(
@@ -771,7 +812,9 @@ export class SpaceList {
         : div().absolute().right(2).text_size(10).text_color(t.foreground).child("·")));
   }
 
-  rows(t, collapsed, sp) {
+  // `agentList`: given for the one-list view.
+  rows(t, collapsed, sp, agentList = null) {
+    this.agentList = agentList;
     const ms = machines();
     const colors = { ...(shared("space.colors") ?? {}) };
     let changed = false;
@@ -796,9 +839,12 @@ export class SpaceList {
       changed = true;
     }
     if (changed) setShared("space.colors", colors);
-    this.agents = agentsBySpace();
-    this.agentsOpen = loadAgentsOpen();
+    const members = agentMembers(agentList?.read());
+    this.agents = bySpace(members);
+    this.awayAgents = members.filter((m) => m.isAway);
+    this.toggled = loadSpaceIds(agentList ? FOLDED : OPENED);
     const list = this.grouped(t, collapsed, sp, ms, colors);
+    if (agentList) this.noteDrawn();
     return collapsed ? list : [...list, ...this.archivedSection(t, colors)];
   }
 }
