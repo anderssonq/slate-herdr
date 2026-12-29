@@ -28,7 +28,7 @@ import {
 import { listFolder, readStatus, readFile, sendToAgent } from "./files-io.js";
 import { MAC_ONLY } from "./files-ops-model.js";
 import {
-  BUSY, MOD, OPEN_KEY, state, ui, afterSave, confirmDelete, confirmNaming, confirmRename, deleteWords, detached, openNaming, runMenu, tellUnsaved,
+  BUSY, MOD, OPEN_KEY, state, ui, afterSave, confirmDelete, confirmNaming, confirmRename, deleteWords, detached, dropFields, openNaming, runMenu, tellUnsaved,
 } from "./files-actions.js";
 import { dirOf, isInside, leafOf } from "./files-path-model.js";
 import { drawRows, pickRow, treeHandlers, treeTitle } from "./files-tree-ctl.js";
@@ -83,14 +83,12 @@ export default class Module extends View {
     this.kept = null;
     this.memory = {};
     this.guard = { sending: false };
-    // The questions of the card and the name fields are shared by the copies of this mod (they share one runtime, R35).
+    // The questions of the card are shared by the copies of this mod (they share one runtime, R35). The name fields are not: each copy has its own.
     Object.assign(ui, { epoch: ui.epoch + 1, naming: null, nameError: null, confirm: null, renaming: null, notice: null });
-    if (!ui.input) {
-      ui.input = InputState.new({ placeholder: "Name" });
-      ui.input.on("submit", (_e, cx2) => { if (ui.owner) confirmNaming(ui.owner, cx2); });
-      ui.renameInput = InputState.new({ placeholder: "New name" });
-      ui.renameInput.on("submit", (_e, cx2) => { if (ui.owner) confirmRename(ui.owner, cx2); });
-    }
+    this.nameField = InputState.new({ placeholder: "Name" });
+    this.nameField.on("submit", (_e, cx2) => { if (ui.owner) confirmNaming(ui.owner, cx2); });
+    this.renameField = InputState.new({ placeholder: "New name" });
+    this.renameField.on("submit", (_e, cx2) => { if (ui.owner) confirmRename(ui.owner, cx2); });
     state.copies.add(this);
     if (this.fileWindow) {
       const { root, file } = this.fileWindow;
@@ -139,6 +137,7 @@ export default class Module extends View {
     this.doc?.state?.release();
     this.doc = null;
     if (ui.owner === this) ui.owner = null;
+    dropFields(this);
     tellUnsaved();
   }
 
@@ -828,7 +827,7 @@ export default class Module extends View {
     }
     if (ui.renaming) {
       out.push(renameCard(t, dark, {
-        name: ui.renaming.name, input: ui.renameInput, error: ui.renaming.error, busy: ui.renaming.busy,
+        name: ui.renaming.name, input: ui.renaming.view.renameField, error: ui.renaming.error, busy: ui.renaming.busy,
         onCancel: (_e, cx) => { ui.renaming = null; cx.notify(); },
         onConfirm: (_e, cx) => confirmRename(this, cx),
       }));
@@ -836,7 +835,7 @@ export default class Module extends View {
     if (ui.naming) {
       const { dir, kind } = ui.naming, folder = kind === "folder";
       const where = `${folder ? "New folder in" : "In"} ${dir || "the folder root"}`;
-      out.push(newFileRow(t, dark, { input: ui.input, error: ui.nameError, where, folder, onCancel: (cx) => this.cancelNaming(cx) }));
+      out.push(newFileRow(t, dark, { input: ui.naming.view.nameField, error: ui.nameError, where, folder, onCancel: (cx) => this.cancelNaming(cx) }));
     }
     return out;
   }

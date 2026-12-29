@@ -4,6 +4,7 @@
   "link_handlers": [
     "sh-browser"
   ],
+  "terminal_menu": "sh-menu",
   "cloned_from": {
     "name": "main",
     "version": "0.1.21"

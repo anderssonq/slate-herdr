@@ -57,15 +57,8 @@ const idsOf = (value) => (Array.isArray(value) ? value.filter((id) => typeof id 
 
 // The name prompt, the Delete card and the one-line report are one thing for every copy of this mod: the copies share one
 // runtime (full width shows a second one), and the copy that took a menu request is not always the one that is drawn (R35).
-const ui = { naming: null, error: null, confirm: null, flash: null, busy: false, owner: null, input: null };
-
-const nameState = () => {
-  if (!ui.input) {
-    ui.input = InputState.new({ placeholder: "Name" });
-    ui.input.on("submit", (_e, cx) => ui.owner?.submitName(cx));
-  }
-  return ui.input;
-};
+// `owner` is the copy that opened the prompt. Its field is the one drawn, and Herdr releases that field when the copy closes.
+const ui = { naming: null, error: null, confirm: null, flash: null, busy: false, owner: null };
 
 export default class Vault extends View {
   init(_props, cx) {
@@ -81,12 +74,13 @@ export default class Vault extends View {
     // The tree and the reader are drawn anew at times (Edit, a section that opens): the handles keep where they were.
     this.treeScroll = ScrollHandle.new();
     this.readScrolls = noteScrolls(() => ScrollHandle.new());
-    this.memory = {}; this.guard = { sending: false }; this.width = 340;
+    this.memory = {}; this.guard = { sending: false }; this.saving = null; this.width = 340;
     // A request found at start was posted before this copy lived: it never runs (shared() is persisted).
     this.menuHandled = new Set([shared(MENU_KEY)?.id].filter(Boolean));
     this.openHandled = null;
-    Object.assign(ui, { naming: null, error: null, confirm: null, flash: null, busy: false, owner: this });
-    nameState();
+    Object.assign(ui, { naming: null, error: null, confirm: null, flash: null, busy: false, owner: null });
+    this.nameField = InputState.new({ placeholder: "Name" });
+    this.nameField.on("submit", (_e, cx2) => this.submitName(cx2));
     if (checking()) return;
     sharePick();
     this.setVault(vaultPath(), cx);
@@ -101,8 +95,15 @@ export default class Vault extends View {
     });
   }
 
-  get dirty() { return Boolean(this.note) && this.text !== this.loaded; }
-  get nameInput() { return nameState(); }
+  // Herdr closes this copy and releases its name field: the prompt goes with it.
+  async close() {
+    if (ui.owner !== this) return;
+    Object.assign(ui, { naming: null, error: null, owner: null });
+  }
+
+  // While a save runs the note is not clean, whatever its text: `loaded` is about to change.
+  get dirty() { return Boolean(this.note) && (this.text !== this.loaded || this.savingThis() !== null); }
+  get nameInput() { return (ui.owner ?? this).nameField; }
 
   // The focused space is on another machine: Vault paths are local to this Mac (Rename and Delete are refused).
   isRemote() {
@@ -252,8 +253,8 @@ export default class Vault extends View {
       const text = await readNote(vault, path).catch(() => null);
       if (this.vault !== vault || ticket !== this.readTicket) return;
       if (text === null) { this.notice = `Cannot read ${path}`; return cx2.notify(); }
-      if (this.dirty && !force) {
-        this.asking = (cx3) => this.read(path, cx3, edit, true);
+      if (this.savingThis() || (this.dirty && !force)) {
+        this.asking = (cx3) => this.read(path, cx3, edit, force);
         return cx2.notify();
       }
       const cursor = this.note === path ? this.editor?.selected_range?.() : null;
@@ -281,9 +282,13 @@ export default class Vault extends View {
     this.editor.set_selected_range({ start: Math.min(range.start, last), end: Math.min(range.end, last) });
   }
 
+  // Back to reading saves the note (the pencil, Done and the key).
   toggleEdit(cx) {
     if (!this.note) return;
-    if (this.editor) { this.text = this.editor.value(); this.editor.release(); this.editor = null; }
+    if (this.editor) {
+      this.text = this.editor.value(); this.editor.release(); this.editor = null;
+      this.save(false, cx);
+    }
     else {
       const at = lineAtView(this.text, this.readScrolls.of(this.note).handle);
       this.startEditing();
@@ -292,34 +297,85 @@ export default class Vault extends View {
     cx.notify();
   }
 
+  // Back to the text as it was loaded, then what waited for the answer. A save that runs puts that text back on disk first, and then goes on.
+  discard(cx) {
+    this.text = this.loaded;
+    this.editor?.set_value(this.loaded);
+    const running = this.savingThis();
+    if (running) running.next = { text: this.loaded, force: false }; // also in place of an Overwrite that waits
+    else {
+      const next = this.asking;
+      this.asking = null;
+      next?.(cx);
+    }
+    cx.notify();
+  }
+
+  // The save that runs for the open note, or null.
+  savingThis() {
+    return this.saving?.note === this.note && this.saving?.vault === this.vault ? this.saving : null;
+  }
+
+  // One write of a note at a time: a second one would take the first for a change from outside. It waits with the newest text, also when that
+  // is the old text again: the write that runs makes it a change. The writes are in a task with no owner, so closing this copy stops none.
   save(force, cx) {
-    const note = this.note;
-    if (!note || (!this.dirty && !force)) return;
-    const vault = this.vault, text = this.text, loaded = this.loaded;
+    const running = this.savingThis(), text = this.text;
+    if (running) { running.next = { text, force: force || Boolean(running.next?.force) }; return; }
+    if (!this.note || (!this.dirty && !force)) return;
+    const job = this.saving = { note: this.note, vault: this.vault, next: null, changed: null, ended: null };
+    const here = () => this.note === job.note && this.vault === job.vault;
+    let done;
+    job.ended = new Promise((resolve) => { done = resolve; });
+    cx.spawn(async () => {
+      try {
+        const r = await this.write(job, { text, force, loaded: this.loaded });
+        if (!here()) return;
+        this.loaded = r.loaded;
+        if (r.ok) { this.conflict = null; this.notice = null; }
+        else if (r.conflict) this.conflict = r.message;
+        else this.notice = r.error;
+      } finally {
+        if (this.saving === job) this.saving = null;
+        done();
+      }
+    }, { owner: null });
     cx.spawn(async (cx2) => {
-      const r = await saveNote({ vault, note, text, loaded, force, deps: saveDeps });
-      if (this.note !== note || this.vault !== vault) return;
-      if (r.ok) {
-        this.loaded = r.loaded; this.conflict = null; this.notice = null;
-        // Typing again while the save ran leaves the note dirty: the question stays and shows again (R31).
-        if (this.asking && !this.dirty) {
-          const next = this.asking;
-          this.asking = null;
-          next(cx2);
-        }
-      } else if (r.conflict) this.conflict = r.message;
-      else this.notice = r.error;
+      await job.ended;
+      if (!here()) return;
+      if (job.changed) this.refreshNote(cx2, job.changed);
+      // Typing again while the save ran leaves the note dirty: the question stays and shows again (R31).
+      if (this.asking && !this.dirty) {
+        const next = this.asking;
+        this.asking = null;
+        next(cx2);
+      }
       cx2.notify();
     });
+  }
+
+  // Writes `one` and then what came in while it ran. Each Overwrite forces once: after a write that worked the text on disk is known, and a
+  // forced one that was refused met a newer change.
+  // -> the last answer, with `loaded` = the text on disk as far as this copy knows
+  async write(job, one) {
+    for (;;) {
+      const r = await saveNote({ vault: job.vault, note: job.note, ...one, deps: saveDeps });
+      const loaded = r.ok ? r.loaded : one.loaded, next = job.next;
+      job.next = null;
+      if (!next || (r.ok ? next.text === loaded : one.force || !next.force)) return { ...r, loaded };
+      one = { text: next.text, loaded, force: !r.ok };
+    }
   }
 
   // The note changed on disk: the new text shows unless there are unsaved edits (AC-VLT-8).
   refreshNote(cx, changed) {
     const note = this.note, vault = this.vault;
     if (!note || !touches(changed, vault, note)) return;
+    // While a save runs, what is on disk can be our own text: look again when it ends.
+    const later = () => { const job = this.savingThis(); if (job) job.changed = changed; return Boolean(job); };
+    if (later()) return;
     cx.spawn(async (cx2) => {
       const disk = await readTextFile(`${vault}/${note}`).catch(() => null);
-      if (this.note !== note) return;
+      if (this.note !== note || later()) return;
       const r = outsideChange({ loaded: this.loaded, disk, text: this.text });
       if (r.action !== "reload") return;
       this.loaded = r.loaded; this.text = r.text;
@@ -351,10 +407,10 @@ export default class Vault extends View {
   // op: "note" | "folder" | "rename". `dir` is the folder it happens in; Rename names the item (rel, kind) and prefills its name.
   openPrompt(spec, cx) {
     ui.naming = spec; ui.error = null; ui.confirm = null; ui.flash = null; ui.owner = this;
-    this.nameInput.set_value(spec.prefill ?? "");
+    this.nameField.set_value(spec.prefill ?? "");
     cx.spawn(async (cx2) => {
       await cx2.sleep(0);
-      this.nameInput.focus();
+      this.nameField.focus();
       cx2.notify();
     });
   }
@@ -374,6 +430,11 @@ export default class Vault extends View {
     cx.spawn(async (cx2) => {
       let r;
       try {
+        // The save that runs writes to the old name: it ends first.
+        if (p.op === "rename" && this.saving) {
+          await this.saving.ended;
+          if (ui.naming !== p) return;
+        }
         r = await this.makeNamed(p, typed, vault);
       } catch (e) {
         r = { ok: false, reason: why(e) };
@@ -402,6 +463,8 @@ export default class Vault extends View {
       this.readScrolls.moved(r.from, r.to);
       this.note = moved.note; this.folders = moved.folders; this.entries = moved.entries; this.all = moved.all;
       ui.flash = LINKS_NOT_UPDATED;
+      // A save that started while the file moved had the old name.
+      if (this.dirty && !this.editor) this.save(false, cx);
       this.load(cx);
       return;
     }
@@ -614,7 +677,7 @@ export default class Vault extends View {
       open: (path, cx) => this.open(path, cx),
       toggle: (path, cx) => this.toggleFolder(path, cx),
       sendToAgent: (_e, cx) => this.send(cx),
-      nameOk: (_e, cx) => { ui.owner = this; this.submitName(cx); },
+      nameOk: (_e, cx) => this.submitName(cx),
       nameCancel: (_e, cx) => { ui.naming = null; ui.error = null; cx.notify(); },
       deleteConfirm: (_e, cx) => this.deleteConfirm(cx),
       deleteCancel: (_e, cx) => { ui.confirm = null; cx.notify(); },
@@ -627,7 +690,7 @@ export default class Vault extends View {
       save: (_e, cx) => this.save(false, cx),
       reload: (_e, cx) => { this.conflict = null; this.read(this.note, cx, Boolean(this.editor), true); },
       overwrite: (_e, cx) => this.save(true, cx),
-      discard: (_e, cx) => { const next = this.asking; this.text = this.loaded; this.editor?.set_value(this.loaded); this.asking = null; next?.(cx); cx.notify(); },
+      discard: (_e, cx) => this.discard(cx),
       link: (url, cx) => this.link(url, cx),
       props: (cx) => { setShared(PROPS_KEY, shared(PROPS_KEY) !== true); cx.notify(); },
       // The text of a note has 0 px until Herdr has built it: that is not its height.
