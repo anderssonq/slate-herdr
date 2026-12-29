@@ -95,6 +95,7 @@ Where each mod shows:
 | `sh-replace` | the Review dialog: Search → Replace → Review…. No command or cue opens it, and the Replace field inside Search belongs to `sh-search`. Ask the person for that press in the demo window, or report it as not verified |
 | `sh-rail`, `sh-side`, `sh-tabs`, `sh-pane` | always on screen: right rail, left sidebar, tab row, pane header |
 | `sh-usage` | foot of the left sidebar; `herdr-app do sh-usage.open` opens the dialog, the same command closes it |
+| `sh-menu` | a right click on a terminal; no command opens it with a target, so press it in the demo window or ask the person |
 | `sh-palette` | `herdr-app do mod.open '{"name":"sh-palette"}'` opens it, the same command closes it |
 
 The theme for the file name is `appearance` in `$APP/settings.json`; when it is absent, the system setting (`defaults read -g AppleInterfaceStyle` prints `Dark`, or an error in light mode).

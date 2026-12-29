@@ -36,8 +36,9 @@ const WORKING = { move: "Moving…", undo: "Undoing…", paste: "Copying…", du
 
 // The card state that every copy draws. naming = { kind: "file" | "folder", dir, menu }: the open name row.
 // confirm = { items, ctx, count, busy }: the Delete card. renaming = { path, name, ctx, error, busy }: the Rename prompt.
-// `owner` is the copy that draws last; a field's submit goes to it.
-export const ui = { epoch: 0, naming: null, nameError: null, confirm: null, renaming: null, notice: null, input: null, renameInput: null, owner: null };
+// `owner` is the copy that draws last; a field's submit goes to it. The `view` of naming and renaming is the copy that opened the row or the
+// prompt: its field is the one drawn, and Herdr releases that field when the copy closes.
+export const ui = { epoch: 0, naming: null, nameError: null, confirm: null, renaming: null, notice: null, owner: null };
 
 const folderWord = (dir) => dir || "the folder root";
 
@@ -279,9 +280,16 @@ function startDuplicate(view, path, cx) {
 
 // The name row opens for the folder `dir` ("" = the root). The field is set from a task: render must not touch it.
 export function openNaming(view, naming, cx) {
-  ui.naming = naming;
+  ui.naming = { ...naming, view };
   ui.nameError = null;
-  focusField(ui.input, "", cx);
+  focusField(view.nameField, "", cx);
+}
+
+// The copy `view` closes: the name row and the prompt that use its fields go with it.
+export function dropFields(view) {
+  if (ui.naming?.view === view) { ui.naming = null; ui.nameError = null; }
+  if (ui.renaming?.view === view) ui.renaming = null;
+  redrawOthers(view);
 }
 
 function focusField(input, text, cx) {
@@ -299,7 +307,7 @@ export function confirmNaming(view, cx) {
   const naming = ui.naming;
   if (!naming || !ready(view, cx)) return;
   const ctx = view.context, root = ctx.cwd, dir = absOf(root, naming.dir);
-  const name = ui.input.value().trim();
+  const name = naming.view.nameField.value().trim();
   locked(view, "new", cx, async () => {
     let siblings = view.entries.get(naming.dir);
     if (!siblings) {
@@ -332,8 +340,8 @@ function openRename(view, path, cx) {
   const ctx = view.context;
   openCard(view, [absOf(ctx.cwd, path)], cx, (cx2) => {
     ui.confirm = null;
-    ui.renaming = { path, name: leafOf(path), ctx, error: null, busy: false };
-    focusField(ui.renameInput, leafOf(path), cx2);
+    ui.renaming = { view, path, name: leafOf(path), ctx, error: null, busy: false };
+    focusField(view.renameField, leafOf(path), cx2);
   });
 }
 
@@ -341,7 +349,7 @@ export function confirmRename(view, cx) {
   const renaming = ui.renaming;
   if (!renaming || renaming.busy || !ready(view, cx)) return;
   const { path, ctx } = renaming, root = ctx.cwd, abs = absOf(root, path);
-  const name = ui.renameInput.value().trim();
+  const name = renaming.view.renameField.value().trim();
   // Edits typed after the prompt opened are asked about here (R110). A prompt that was cancelled meanwhile renames nothing.
   if (askFirst(view, [abs], cx, (cx2) => { if (ui.renaming === renaming) confirmRename(view, cx2); })) return;
   renaming.error = null;

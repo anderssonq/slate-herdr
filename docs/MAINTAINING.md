@@ -20,12 +20,13 @@ Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "instal
 | `mods/sh-browser` (the Browser module, section 25) | `mods/` |
 | `mods/sh-usage` (the footer and the Usage dialog) | `mods/` |
 | `mods/sh-palette` (the palette of "Search or run", section 22) | `mods/` |
+| `mods/sh-menu` (the right-click menu of a terminal, section 26) | `mods/` |
 | `keys.json` sections | merged into `keys.json` (section 3) |
 
 Notes:
 - Each mod folder holds its own byte copies of the `lib/` files it needs. A mod cannot import from another folder. After you change a file in `lib/`, copy it into every mod that holds a copy. Lint rule L6 fails if a copy differs.
 - Some `lib/` files are copies of Herdsidian files. They are listed with their hash in `scripts/upstream.json`. Do not edit them.
-- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), `archive.js` (Herdsidian's with its own key and without three unused functions, R129), `agent-labels.js` (a part of the shipped `sheet-side/agents.js`), and `badge.js` (the number of changed files, for the rail and the pane header). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
+- These `lib/` files are new code and are not in `scripts/upstream.json`: `notes-io.js`, `note-actions.js`, `note-fs.js` (R48, R50), `note-prompt.js`, `agent-send.js` (a selection, R52), `file-kit.js` (R60), `search.js` (the ripgrep parts that `sh-search` and `sh-replace` share), `archive.js` (Herdsidian's with its own key and without three unused functions, R129), `agent-labels.js` (a part of the shipped `sheet-side/agents.js`), `shortcut.js` (a function of the shipped `menu`), and `badge.js` (the number of changed files, for the rail and the pane header). The L19 forks are `note-actions.js`, `note-fs.js` and `note-prompt.js`. A fork equals its upstream file except for its import and re-export lines. Lint rule L19 checks this (R52).
 - `sh-tabs`, `sh-side` and `sh-pane` are clones of the shipped `sheet-tabs`, `sheet-side` and `sheet-pane`. The shipped mods are never edited. Do not run `mod.clone` again over an edited clone.
 
 ## 2. Which copy wins
@@ -67,7 +68,7 @@ Herdr updates replace the shipped mods. The clones do not follow. After an updat
 1. Diff `mods/sh-tabs` against the shipped `sheet-tabs`, `mods/sh-side` against the shipped `sheet-side`, and `mods/sh-pane` against the shipped `sheet-pane`, file by file.
 2. Port the upstream changes into the clone by hand. Keep our edits (the connected tab, in `sh-tabs` the button and the command that even out the panes, the 10 x 10 mark, the field look and its icon `slate.png`, the shape marks, and in `sh-side` the folders, Archived, the agents of a space and the one-list view of section 15, and in `sh-pane` the light and the buttons of section 23).
 3. Run `scripts/untouched.sh` (the shipped `sheet-side` must stay equal to `.spec/baseline.sha256`).
-4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22).
+4. Diff `mods/sh-palette` against the shipped `frame/palette/main.js` (section 22), and `mods/sh-menu` against the shipped `menu` (section 26).
 5. Run `herdr-app check <abs path>/mods/<mod>` for each clone and `herdr-app status` (errors empty).
 
 Lint without the shipped mods installed gives a false L5 on `sh-tabs` (R14). Lint rule L17 is skipped when the `herdr.d.ts` and `gpui-kit.d.ts` files are missing.
@@ -433,3 +434,12 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - A page that does not load is an empty white page in Chromium. The bar says why in a line of its own.
 - Web links: `link.js` takes a Cmd-click in a terminal, and `lib/browser-link.js` the links of Vault and Subagents. With no `browser` in the layout they open outside, as before.
 - With a false `HOME`, Chromium waits for ever for the keychain, so `scripts/demo.sh` gives the real one to its copy of `browser.sh`, with a profile in the demo folder. The demo serves an invented page on `http://localhost:4321/` (`scripts/demo/site.js`). Do not put the start page in a picture: its list shows the real servers of your Mac.
+
+## 26. The right-click menu of a terminal
+
+- `mods/sh-menu` is the pane part of the shipped `menu` of Herdr 0.1.21. The root `terminal_menu` of the layout names it. The menus of tabs and spaces are not changed. Without the mod, Herdr falls back to `menu`.
+- The list of agents is a second popup of the same mod, at the right of the menu, or at the left when there is no room. It opens after the pointer rests 120 ms on the row, on a press, or with `→`. A number starts an agent, and `←` or Esc goes back to the menu.
+- The agents come from `knownAgents()`, asked for the machine of the pane. The last answer is kept in `shared("slate-herdr.agents")` and shown while Herdr checks again.
+- The agent starts with `pane.split {pane, direction, argv}`, in the folder of the pane that was clicked.
+- A solo home (section 8) does not hold this mod. Use `scripts/demo.sh` to see it.
+- Fields and popups: Herdr releases what a view made when that view closes. The copies of a mod share one runtime, so never keep an `InputState` in module memory (`tests/live-cx-name-field.test.js`).

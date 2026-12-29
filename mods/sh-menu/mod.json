@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Slate Herdr pane menu",
+  "overlay": { "width": 290, "height": 320 },
+  "cloned_from": {
+    "name": "menu",
+    "version": "0.1.21"
+  }
+}

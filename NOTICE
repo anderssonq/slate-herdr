@@ -42,7 +42,9 @@ agent-labels.js (below) and slate.png. mods/sh-side/slate.png is a modified copy
 
 mods/sh-palette/main.js and mods/sh-palette/palette-commands.js are modified copies of parts of frame/palette/main.js, and
 lib/agent-labels.js (with its copies in mods/sh-side and mods/sh-palette) is a modified copy of a part of mods/sheet-side/agents.js.
-mods/sh-pane/main.js and mods/sh-pane/pane-model.js are a modified copy of mods/sheet-pane/main.js. All of them
+mods/sh-pane/main.js and mods/sh-pane/pane-model.js are a modified copy of mods/sheet-pane/main.js.
+mods/sh-menu/main.js and mods/sh-menu/pane-menu-model.js are a modified copy of a part of mods/menu/main.js, and
+lib/shortcut.js (with its copies in mods/sh-menu and mods/sh-palette) is a copy of a function of the same file. All of them
 ship with the Herdr app 0.1.21 (https://herdr.dev), Apache License, Version 2.0 (LICENSES/Apache-2.0.txt).
 
 Everything else is Copyright (c) 2026 Andersson Quintero, under the MIT License (LICENSE). Parts of it come from Herdsidian

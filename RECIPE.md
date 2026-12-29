@@ -159,6 +159,7 @@ Pane gaps, Sidebar view (Two lists, or One list, which hides the `agents` block)
 | `sh-rail` | The rail, its badges, full width, and the glass colors when the appearance changes |
 | `sh-files`, `sh-search`, `sh-changes`, `sh-git`, `sh-vault`, `sh-subagents`, `sh-browser` | One module each |
 | `sh-replace` | The review dialog of Replace: checks, writes, Undo |
+| `sh-menu` | The right-click menu of a terminal: the items of the shipped `menu`, and two that split the pane and start an installed agent. The root `terminal_menu` of the layout names it |
 | `sh-palette` | The popup of "Search or run": spaces, agents and commands. No block of the layout holds it; `mod.open` shows it |
 | `sh-usage` | The footer (`part: "foot"`) and the Usage dialog (`role: "dialog"`) |
 
@@ -177,7 +178,7 @@ the rows, and the first copy does the work. The folded sections, the rail order 
 `updates`, `watchFolder`, `window`, `writeTextFile`.
 
 **Commands:** `layout.select`, `layout.show`, `layout.hide`, `layout.toggle`, `layout.resize`; `terminal.paste`,
-`terminal.pin`, `terminal.peek`; `pane.focus`, `pane.split`, `pane.zoom`, `pane.close`; `space.new`, `space.close`, `space.rename`, `space.move`,
+`terminal.pin`, `terminal.peek`; `pane.focus`, `pane.split`, `pane.zoom`, `pane.rename`, `pane.close`; `terminal.right_click`, `terminal.park`; `space.new`, `space.close`, `space.rename`, `space.move`,
 `space.select`; `tab.select`, `tab.close`, `tab.move`, `tab.rename`, `tab.next`, `tab.prev`; `window.close`,
 `window.minimize`, `window.maximize`; `mod.open`, `app.settings`.
 
@@ -218,7 +219,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   count it once for each message id.
 - **The files of Claude Code have no public format.** Say so in words when they cannot be read.
 - **Clones do not get updates.** After a Herdr update, compare `sh-side`, `sh-tabs` and `sh-pane` with the shipped mods, and
-  `sh-palette` with `frame/palette`.
+  `sh-palette` with `frame/palette`, and `sh-menu` with `menu`.
 - **`image()` draws only below the app home.** Changes copies pictures to the temporary folder and reaches them
   through one link, `slate-herdr-images`, in the app home.
 - **Limits.** Text files over 1 MiB are not edited. Replace takes 5,000 matches. Git asks GitHub once a minute at
@@ -228,7 +229,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 
 ## Done when
 
-- `herdr-app check` passes for the thirteen `sh-*` mods, and `herdr-app status` has an empty `errors` list.
+- `herdr-app check` passes for the fifteen `sh-*` mods, and `herdr-app status` has an empty `errors` list.
 - The active tab and the terminal card look like one surface, and the desktop shows blurred behind the rest.
 - Each module key opens its module, hides it when pressed again, and switches from another one. The rail marks
   the right button, and the open module is the same after a restart.

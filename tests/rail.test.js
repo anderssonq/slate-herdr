@@ -20,7 +20,7 @@ const PATHS = {
   search: "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-4.3-4.3",
   changes: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 12h6M12 9v6M9 18h6",
   git: "M6 3v12M15 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M18 9a9 9 0 0 1-9 9",
-  vault: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M12 8.5v-2M12 17.5v-2M8.5 12h-2M17.5 12h-2",
+  vault: "M13 2.5L7.5 7L4 16.5L10 21.5L17 20.5L20 14.5L17 5.5zM13 2.5L11 12L4 16.5M11 12L17 20.5",
   // The sidebar toggle path is the one of design/rail-reference.html (the spec text has no path for it).
   toggle: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM15 4v16",
 };

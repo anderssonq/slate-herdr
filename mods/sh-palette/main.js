@@ -6,7 +6,8 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, appHome, closeOverlay, keys, openOverlay, panes, props, run, shared, spaces, terminals, theme, window as win } from "herdr";
 import { sidebarNames } from "./agent-labels.js";
 import { ARCHIVE_KEY, readArchive } from "./archive.js";
-import { entries, formatShortcut, keyOf, modPalettes } from "./palette-commands.js";
+import { entries, keyOf, modPalettes } from "./palette-commands.js";
+import { formatShortcut } from "./shortcut.js";
 import { placeEntries, rowsOf } from "./palette-model.js";
 import { RADIUS, TYPE, cardFill, isDark } from "./tokens.js";
 

@@ -106,6 +106,9 @@ many there are. A press on it shows them under the space, and a press on one tak
 **The pane tells you what goes on in it.** A soft light stays on its top edge while the agent works. Two small buttons
 appear when there is something to see: the subagents at work and the changed files. A press opens them at the right.
 
+**A second agent, one right-click away.** Right-click a terminal and pick "Split right and open an agent", or "Split down". The agents
+you have installed open beside the menu, and the one you pick starts in the new pane.
+
 **Send to agent.** Files, Search, Git and Vault can paste a path or a reference into the prompt of your agent. It never presses Enter.
 
 **Worktrees.** When an agent works in another git worktree, a bar in Files, Search, Changes and Git lets you pick that worktree and
@@ -186,7 +189,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 | `⇧⌘U` | Usage |
 | `⇧⌘P` | Search or run: spaces, agents and commands |
 | `⌘S` | Save, in Files and Vault |
-| `⌘E` / `⌘↵` | Vault: edit or read / send the note to the agent |
+| `⌘E` / `⌘↵` | Vault: edit, or save and read / send the note to the agent |
 | `⇥` | Search: open a result in place |
 | `j` `k` / `]` `[` | Changes: next and previous file / hunk |
 | `s` `w` `f` `v` | Changes: split, wrap, whole file, viewed |

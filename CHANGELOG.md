@@ -2,6 +2,22 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy these mods: `sh-menu` (new), `sh-vault`, `sh-files`, `sh-rail` and `sh-palette`. Also copy
+`layouts/slate-herdr.json`. The keys and the themes do not change.
+
+### Added
+- Right-click a terminal: "Split right and open an agent" and "Split down and open an agent". Beside the menu opens a list of the agents
+  you have installed, and the one you pick starts in the new pane.
+
+### Changed
+- Vault: going back to reading (the pencil, Done or `⌘E`) saves the note. A note that changed on disk is still not overwritten: it asks.
+- Vault has a new icon, a cut gem.
+
+### Fixed
+- New note, New folder, New file and Rename no longer fail with "this input state has been released" after a layout switch.
+
 ## 1.9.0
 
 After an update, copy these mods: `sh-pane`, `sh-side`, `sh-tabs`, `sh-subagents` and `sh-git`. Also copy `layouts/slate-herdr.json` and
