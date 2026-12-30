@@ -19,6 +19,7 @@ import { askView } from "./browser-ask-view.js";
 const OPEN_KEY = "slate-herdr.browser-open";
 const WATCH_MS = 500;
 const POLL_MS = 5000;       // the news of the page come by themselves; this only finds a browser that ended
+const SCAN_MS = 30000;      // the local servers of the start page: a read runs lsof twice
 const NEWS_MS = 250;        // many news in a row are one read
 const REST_AFTER_MS = 3000;
 const START_MAX_MS = 25000;
@@ -48,6 +49,8 @@ export default class Browser extends View {
     this.error = null;
     this.state = null;
     this.list = [];
+    this.found = "";       // the last answer of the scan for local servers
+    this.scanAt = null;    // the poll that asked it; null: the start page appears, so scan now
     this.lastTab = null;   // the tab to come back to after a rest
     this.typing = false;
     this.unseen = null;    // since when nobody sees the module
@@ -129,6 +132,7 @@ export default class Browser extends View {
     }
     const back = this.unseen !== null || this.readAt === 0;
     this.unseen = null;
+    if (back) this.scanAt = null;
     if (!back && now - this.readAt < POLL_MS) return;
     this.readAt = now;
     if (this.phase !== "starting") this.job(cx, (cx, turn) => this.read(cx, turn), { own: true });
@@ -170,7 +174,7 @@ export default class Browser extends View {
   // No browser is open: the start page takes the whole module.
   async closed(turn) {
     if (this.late(turn)) return;
-    if (this.phase === "open") this.phase = "closed";
+    if (this.phase === "open") { this.phase = "closed"; this.scanAt = null; }
     this.busy = false;
     this.fit();
     this.state = null;
@@ -178,7 +182,10 @@ export default class Browser extends View {
     this.cdp.drop();
     this.fill();
     if (hasPage(layout())) await placePage(false);
-    this.list = readServers(await servers(), focused()?.cwd ?? null);
+    // Counted from poll to poll, and only after an answer: a scan that failed is tried again at the next poll.
+    if (this.scanAt === null || this.readAt - this.scanAt >= SCAN_MS) { this.found = await servers(); this.scanAt = this.readAt; }
+    // The order follows the folder in focus, also between two scans.
+    this.list = readServers(this.found, focused()?.cwd ?? null);
   }
 
   news(cx) {

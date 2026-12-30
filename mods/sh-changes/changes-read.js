@@ -76,6 +76,9 @@ export async function readPatch(io, ctx, row, section) {
   return isPicture(row.path) ? { ...body, stamp: /^index .*$/m.exec(read.stdout)?.[0] ?? null } : body;
 }
 
+// Two reads of the repo that say the same: a read is plain data, in the order git gave it.
+export const sameRead = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 // Two reads of one file's diff that say the same.
 export const sameBody = (a, b) => JSON.stringify([a.hunks, a.more, a.notice, a.lossy, a.stamp]) === JSON.stringify([b.hunks, b.more, b.notice, b.lossy, b.stamp]);
 

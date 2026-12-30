@@ -12,7 +12,7 @@ import { isDark } from "./tokens.js";
 import { card, moduleHeader, stateLine, sectionStack } from "./ui.js";
 import { fullOn, fullProps } from "./full.js";
 import { sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
-import { WORDS, MODULE_MS, oneLine, countWorking, oneReader, readSnapshot, followTarget, targetKind } from "./subagents.js";
+import { WORDS, MODULE_MS, oneLine, countWorking, oneReader, followTarget, targetKind } from "./subagents.js";
 import { SPEC, specWith, storedSections, sectionsOf, queueOf, delayOf, detailFor, afterRead, resultOf, signature } from "./subagents-model.js";
 import { deps, copyResult, openTranscript } from "./subagents-host.js";
 import { listRows, listView } from "./subagents-list-view.js";
@@ -143,7 +143,7 @@ export default class Module extends View {
     const { target, pane, remote, targetId } = this;
     const live = () => ticket === this.ticket && targetId === this.targetId;
     if (!live()) return;
-    const snap = await readSnapshot({ target, pane, remote }, this.calls.deps);
+    const snap = await this.calls.snapshot({ target, pane, remote }, 0); // always fresh: the rail and the pane headers use it after
     if (!live()) return;
     this.take(snap);
     this.refresh(cx); // the list does not wait for the transcripts

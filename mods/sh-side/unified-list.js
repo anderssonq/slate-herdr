@@ -6,7 +6,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { focused, run } from "herdr";
-import { appIcon } from "./agent-rows.js";
+import { appIcon, hoverable } from "./agent-rows.js";
 import { AgentList } from "./agents.js";
 import { memberAge, spaceAgentRow } from "./space-agents.js";
 
@@ -14,12 +14,6 @@ const STRIP_ROW = 42;
 const STRIP_HEAD = 26;
 // The strip keeps this height at most and then scrolls, so the spaces always have room.
 const STRIP_MAX = 236;
-
-const hoverable = (el, agentList, key) => el.on_hover((over, cx) => {
-  if (over) agentList.hovered = key;
-  else if (agentList.hovered === key) agentList.hovered = null;
-  cx.notify();
-});
 
 // The row of an agent and the rows of its helpers. `archived`: null, "agent" (on its own) or "space" (through its space).
 export function unifiedAgentRows(t, agentList, member, left, archived = null) {

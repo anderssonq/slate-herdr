@@ -47,17 +47,31 @@ export const withStatusText = (io, seen) => ({
   },
 });
 
+// Where `git log --all` starts: every ref but the stash and the notes, HEAD, and the HEAD of each linked worktree, as sorted
+// hashes. null in a shallow repo (its history can grow while no tip moves) and when git does not answer: the history is read then.
+// Not seen: a `git replace` onto a commit that is a tip already and an edit of info/grafts, which change parents and move no tip.
+const tipsArgs = (root) => [...QUIET, "-C", root, "rev-list", "--no-walk", "--exclude=refs/stash", "--exclude=refs/notes/*", "--all"];
+async function readTips(io, root, on) {
+  const [tips, shallow] = await Promise.all([
+    io.exec("git", tipsArgs(root), { on }).catch(execFailed), io.exec("git", [...QUIET, "-C", root, "rev-parse", "--is-shallow-repository"], { on }).catch(execFailed),
+  ]);
+  return tips.code === 0 && shallow.code === 0 && shallow.stdout.trim() === "false" ? tips.stdout.split("\n").filter(Boolean).sort().join("\n") : null;
+}
+
 // `where` = { cwd, on }: the folder of the focused space and its machine.
 // -> { state: "nofolder" } | { state: "norepo" } | { state: "error", error } | { state: "ready", root, snap, commits, hasMore }
 // `snap` is lib's snapshot plus `statusText`, the text its counts come from.
-export async function readGit(io, where, { count = LOG_PAGE } = {}) {
+// `last`: the ready read on screen. While no tip moved since then (`tips`) its history is still the history, so git log does not run.
+export async function readGit(io, where, { count = LOG_PAGE, last = null } = {}) {
   if (!where?.cwd) return { state: "nofolder" };
   let statusText = null;
   const snap = await readSnapshot(withStatusText(io, (text) => { statusText = text; }), where);
   if (snap.error) return /not a git repository/i.test(snap.error) ? { state: "norepo" } : { state: "error", error: snap.error };
-  const history = await readHistory(io, { root: snap.root, on: where.on ?? null }, { count });
+  const tips = await readTips(io, snap.root, where.on ?? null);
+  const still = last?.state === "ready" && last.root === snap.root && tips !== null && last.tips === tips;
+  const history = still ? { commits: last.commits, hasMore: last.hasMore } : await readHistory(io, { root: snap.root, on: where.on ?? null }, { count });
   if (history.error) return { state: "error", error: history.error };
-  return { state: "ready", root: snap.root, snap: { ...snap, statusText }, ...history };
+  return { state: "ready", root: snap.root, snap: { ...snap, statusText }, tips, ...history };
 }
 
 // The files of a commit: { files, count, total } or { notice } (git's first line).

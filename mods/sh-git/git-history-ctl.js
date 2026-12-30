@@ -19,12 +19,12 @@ const whereOf = ({ read }) => ({ root: read.root, on: null });
 export function loadMore(view, cx) {
   const { read, fileLog } = view, { commits, hasMore } = fileLog ?? read ?? {};
   if (!hasMore) return;
-  const where = whereOf(view), skip = commits.length, key = refsKey(read.snap), ticket = ++view.moreTicket;
+  const where = whereOf(view), skip = commits.length, key = refsKey(read.snap), { tips } = read, ticket = ++view.moreTicket;
   cx.spawn(async (c) => {
     const page = await (fileLog ? readFileHistory(io, where, fileLog.path, { skip, start: fileLog.start }) : readHistory(io, where, { skip }));
-    // Dropped when the focus moved, another page was asked, or the list changed (HEAD, the refs, another file) meanwhile.
+    // Dropped when the focus moved, another page was asked, or the list changed (HEAD, the refs, a tip of another worktree, another file) meanwhile.
     const now = view.read, list = fileLog ? view.fileLog : now;
-    if (ticket !== view.moreTicket || now?.state !== "ready" || now.root !== where.root || refsKey(now.snap) !== key
+    if (ticket !== view.moreTicket || now?.state !== "ready" || now.root !== where.root || refsKey(now.snap) !== key || now.tips !== tips
       || list?.id !== fileLog?.id || list.commits.length !== skip) return;
     if (page.error) { say(page.error); return; }
     const longer = { ...list, commits: [...list.commits, ...page.commits], hasMore: page.hasMore };

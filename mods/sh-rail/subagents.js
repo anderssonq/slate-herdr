@@ -1,6 +1,7 @@
 // subagents.js: the provider-neutral reader of the Subagents feature (plan SUB.1 (a), (b), (g), (j), (n), (p), SUB.2; rulings R161, R166,
 // R167, R170 to R174). Which pane to follow, which words to say, the state of a subagent, the rows, the count, the notice step and the ONE
-// reader `readSnapshot` that the rail and the module both call. It knows no provider: the adapter (`./subagents-claude.js`) gives it data.
+// reader `readSnapshot` that the rail, the pane header and the module share (`oneReader().snapshot`). It knows no provider: the adapter
+// (`./subagents-claude.js`) gives it data.
 // PURE by lint rule L14: no import of herdr, gpui-kit or gpui-base. The host calls come in through `deps = { hc, exec, readTextFile, home }`
 // (home is the herdr home() FUNCTION) and go to the adapter only. Every function is total: it returns a value and never throws.
 import { claude } from "./subagents-claude.js";
@@ -193,17 +194,55 @@ export async function readSnapshot(input, deps) {
 // long, or this long after its own timeout. Each lost one doubles the wait, up to 4 times: a host that is only slow gets to answer.
 export const CALL_MAX = 5000;
 
-// The host calls of one view, with a clock on each. `once` runs one task at a time: a request that comes meanwhile runs the task once more
-// when it ends, and a lost task is left behind. The caller drops a late answer (its ticket).
-export function oneReader(deps, now = Date.now) {
-  const due = new Set();
-  let running = null, again = false, patience = CALL_MAX;
+// The host calls of `deps` with a clock on each: `due` holds the limit of every call in flight.
+function clocked(deps, due, patience, now) {
   const timed = (fn, wait) => async (...args) => {
     const limit = { at: now() + wait(args) };
     due.add(limit);
     try { return await fn(...args); } finally { due.delete(limit); }
   };
-  const stuck = () => [...due].some((limit) => now() > limit.at);
+  return { ...deps, hc: timed(deps.hc, patience), readTextFile: timed(deps.readTextFile, patience), exec: timed(deps.exec, ([, , o]) => o.timeout + patience()) };
+}
+const pastDue = (due, now) => [...due].some((limit) => now() > limit.at);
+
+// ---- one read per terminal ----
+
+// How long an answer is used again: under RAIL_MS, so a reader alone still reads in each of its rounds.
+export const SNAP_MS = 4000;
+
+// The last read of each terminal, one map for every mod (as in lock-shared.js). Another shape of the entries needs another number in the key.
+const snapshots = () => (globalThis[Symbol.for("slate-herdr.subagent-snapshots.1")] ??= new Map());
+
+// The read of a terminal: the one in flight, or the last one when it started less than `maxAge` ago, or a new one. `had` is the last read this
+// view used: it never gets it twice, so each of its cycles has newer data (AC-SUB-1). A lost read (its limits are its own: the view that
+// started it can be closed) and an old one are dropped, those of the other terminals too. A failed one is not kept.
+function sharedRead(input, deps, { maxAge, had, patience, now }) {
+  const all = snapshots(), at = now();
+  const young = (read, ms) => at >= read.at && at - read.at < ms;
+  for (const [key, read] of all) if (read.busy ? pastDue(read.due, now) : !young(read, SNAP_MS)) all.delete(key);
+  let home = "";
+  try { home = deps.home(); } catch { /* the adapter says it */ }
+  const key = `${home}|${input.target.terminal}`;
+  const known = all.get(key);
+  if (known && (known.busy || (known !== had && young(known, maxAge)))) return known;
+  const read = { at, busy: true, due: new Set(), answer: null };
+  all.set(key, read);
+  read.answer = readSnapshot(input, clocked(deps, read.due, patience, now)).then((snap) => {
+    read.busy = false;
+    if (snap.kind === "failed" && all.get(key) === read) all.delete(key);
+    return snap;
+  });
+  return read;
+}
+
+// The host calls of one view, with a clock on each. `once` runs one task at a time: a request that comes meanwhile runs the task once more
+// when it ends, and a lost task is left behind. The caller drops a late answer (its ticket). `snapshot` is readSnapshot shared with the other
+// views: `maxAge` is the oldest answer the caller takes (0: a new read, or the one in flight).
+export function oneReader(deps, now = Date.now) {
+  const due = new Set();
+  let running = null, again = false, patience = CALL_MAX, had = null;
+  const wait = () => patience;
+  const stuck = () => pastDue(due, now);
   const drop = () => { due.clear(); patience = Math.min(patience * 2, CALL_MAX * 4); };
   async function once(task) {
     if (running) {
@@ -218,10 +257,15 @@ export function oneReader(deps, now = Date.now) {
       } while (again && running === me);
     } finally { if (running === me) running = null; }
   }
-  return {
-    deps: { ...deps, hc: timed(deps.hc, () => patience), readTextFile: timed(deps.readTextFile, () => patience), exec: timed(deps.exec, ([, , o]) => o.timeout + patience) },
-    stuck, drop, once,
-  };
+  async function snapshot(input, maxAge = SNAP_MS) {
+    if (targetKind(input).kind === "words") return readSnapshot(input, deps); // no host call
+    const read = had = sharedRead(input, deps, { maxAge, had, patience: wait, now });
+    // Who waits for the read of another view is stuck when that read is.
+    const limit = { get at() { return Math.min(...[...read.due].map((one) => one.at)); } };
+    due.add(limit);
+    try { return await read.answer; } finally { due.delete(limit); }
+  }
+  return { deps: clocked(deps, due, wait, now), snapshot, stuck, drop, once };
 }
 
 // ---- the notice (AC-SUB-16, AC-SUB-17; R161: the caller passes only the focused pane's snapshot) ----

@@ -138,7 +138,7 @@ Each line is accepted for v1.
 - R15: if a glass sync read fails once, it waits for the next appearance or layout change before it tries again.
 - R25: lint L12 passes an argv array like `["rm", "dist"]`. Prose like "unlink this note" in a string may be flagged.
 - R28: lint L10 matches only a quoted "enter".
-- R29: Load more can repeat or skip one commit when refs move before the next read (the next 5 s read heals it). A user ssh command that sets `-o BatchMode=no` or ends in a `# comment` defeats the added BatchMode. `GIT_SSH` is overridden. The rail fallback set is keyed by folder, not repo root, and is kept until restart.
+- R29: Load more can repeat or skip one commit when refs move before the next read (the next read heals it). A user ssh command that sets `-o BatchMode=no` or ends in a `# comment` defeats the added BatchMode. `GIT_SSH` is overridden. The rail fallback set is keyed by folder, not repo root, and is kept until restart.
 - R39: the create-only rename has a window of a few microseconds inside its `sh -c` script (macOS has no shell create-only rename).
 - R43: Edit or Reload of a large file rebuilds the EditorState (about 1.75 s at 663 KB). Eight unused `lib/icons` stay as the icon catalog.
 - R44: Vault refuses Delete and Rename of a symlinked note that points outside the vault. Files acts on the link.
@@ -367,7 +367,7 @@ How it reads:
 - Pane to session by process id only: `hc get --json` gives the foreground pid, then `~/.claude/sessions/<pid>.json`. When Claude runs under a wrapper (`sh -c …`), the children of that pid are tried (`/usr/bin/pgrep -P`, two levels). The folder is never used to choose a session.
 - One `/bin/sh` script lists `~/.claude/projects/<folder>/<session>/subagents/` (one `stat` for all files); a second reads one transcript in windows of 4 MiB through `/usr/bin/jq`, from the last byte it read. The rail only lists; the module reads the selected subagent, the Working ones and, while Finished is open, the Finished ones; at most 5 transcripts not read before (or tried again after a stuck read whose size changed) are started per cycle, in that order.
 - The module reads every 2 s while something works or before its first answer, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
-- Herdr can leave a host call with no answer for ever. `oneReader` (`lib/subagents.js`) gives it up after 5 s (an `exec`: its timeout and 5 s more; each lost call doubles the 5 s, up to 20 s) and the next read starts; a transcript whose read was lost is tried again after the others. The module, the rail and the pane header use it. With nothing drawn yet the module says "Herdr does not answer. Trying again…". When the loop of the module had no turn for 15 s, the next draw starts it again.
+- Herdr can leave a host call with no answer for ever. `oneReader` (`lib/subagents.js`) gives it up after 5 s (an `exec`: its timeout and 5 s more; each lost call doubles the 5 s, up to 20 s) and the next read starts; a transcript whose read was lost is tried again after the others. The module, the rail and the pane header use it, and they share one read per terminal: the snapshot is kept for 4 s (`SNAP_MS`), a read in flight is shared, and a failed read is not kept. The module and the rail always ask for a new read or join the one in flight, so their numbers never come from an older answer; the pane headers use what those two just read. With nothing drawn yet the module says "Herdr does not answer. Trying again…". When the loop of the module had no turn for 15 s, the next draw starts it again.
 - Read only. Transcript text stays in memory: it never goes to `shared.json`, a file, a log or a notice (a notice carries the type and the description). The only shared record is the sections of the module (ids and numbers).
 
 Limits:
@@ -412,7 +412,7 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - The buttons: the subagents that work under the agent of this pane (Claude Code only, the same reader as the rail) and the changed files of its folder (the same git call as the rail, `lib/badge.js`). Below 520 px they show numbers only, and below 300 px they are not drawn: there is no room beside the other buttons.
 - A press focuses the pane first, because the modules follow the focused pane, then selects the module and shows the panel. It never hides it.
 - The buttons stay at the right edge: the split, zoom and close buttons that the pointer brings in are drawn at their left. While the pointer is on the header no new button comes or goes, and the state is at the left of them all. Keep these rules, or a press can land on Close.
-- It reads the subagents every 5 s and git every 10 s (panes of one folder share the answer), and only a pane on screen (the shown tab, not behind a zoomed pane), on this Mac, in a visible window. A covered window reads nothing, so a new pane can show no buttons until you look at it.
+- It reads the subagents every 5 s (every 15 s while its agent rests and no subagent works) and git every 10 s (panes of one folder share the answer), and only a pane on screen (the shown tab, not behind a zoomed pane), on this Mac, in a visible window. A covered window reads nothing, so a new pane can show no buttons until you look at it.
 - Install of the option `animations`: copy the whole `mods/sh-pane`, `sh-side`, `sh-tabs`, `sh-subagents` and `sh-git` (its running checks use the pulse) folders, and the option from `layouts/slate-herdr.json`. With an older layout the marks stay still.
 
 ## 24. Worktrees
@@ -443,3 +443,17 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - The agent starts with `pane.split {pane, direction, argv}`, in the folder of the pane that was clicked.
 - A solo home (section 8) does not hold this mod. Use `scripts/demo.sh` to see it.
 - Fields and popups: Herdr releases what a view made when that view closes. The copies of a mod share one runtime, so never keep an `InputState` in module memory (`tests/live-cx-name-field.test.js`).
+
+## 27. Rhythms: what runs while nothing changes
+
+A `cx.notify()` of a mod draws the whole window again, and a hidden module of the right panel is not rendered but its timers and watches still run. So the rules are:
+
+- **A read that says the same draws nothing.** The polls of Changes, Git and Files, the machines and the git text of the sidebar compare the new read with the one on screen, keep the old objects (the memos hang on them) and notify only when something drawn changed. Git draws once a minute anyway, for the ages. Not yet quiet: with Refs open, Git reads the stashes at each poll and `RefsPanel.read` (`git-refs-view.js`) notifies without a compare.
+- **Git reads the history only when a tip moved.** `readTips` (`mods/sh-git/git-read.js`) lists where `git log --all` starts (every ref but the stash and the notes, HEAD and the HEAD of each linked worktree). The same tips as the read on screen skip `git log`. A shallow repo always reads it. The read after a write of the module always reads it (`refresh(cx, true)`). Not seen: a `git replace` onto a commit that is a tip already, and an edit of `info/grafts`.
+- **Watches wait for quiet.** Files and the `.git` watch of the sidebar use `watchRoot` (`lib/watch.js`: 600 ms of quiet, 2.5 s at most); Vault has the same wait in `collect`, with the changed paths. The sidebar ignores `objects/`, `*.lock` and `index`, which its rows do not show.
+- **Vault reads nothing while it is hidden** or the window is not visible: it keeps the changed paths and reads once when it shows again. A save still compares the disk with the text as loaded.
+- **Not in front, a third of the rate.** While Herdr is visible and another app is in front, the polls of Changes, Git, Files and the Changes count of the rail run every third round (`lib/idle.js`). The watches still read at once; the count of the rail has no watch, so it can be 30 s late. The subagent reads keep their rate, because a notice of a finished subagent matters most when you are in another app.
+- **Sections that are closed are not built** in Changes, Files, Git and Vault (`openBodies`, `lib/sections.js`).
+- **Browser** lists the local servers when its start page shows and every 30 s (`SCAN_MS`); a read runs `lsof` twice.
+
+Open: with Changes shown, the demo window drew 24 frames a second for minutes with no mod code running (a line `id("diff-lines") is ignored on a v_virtual_list` per frame in its log), then stopped at a module switch and did not come back. The cause is not known. The `.id("diff-lines")` after `v_virtual_list` in `changes-diff-view.js` does nothing in Herdr, but tests find the list by it.

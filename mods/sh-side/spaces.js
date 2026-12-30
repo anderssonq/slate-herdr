@@ -8,7 +8,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, setAgentOrder, watchFolder, window, checking, layoutOptions } from "herdr";
 import { ARCHIVE_KEY, machineOf, prunedSpaces } from "./archive.js";
-import { topState } from "./agent-rows.js";
+import { agesOf, haveAged, hoverable, topState } from "./agent-rows.js";
 import { AgentList } from "./agents.js";
 import { archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 import { arrangeFolders, archiveSpace, changeFolders, fileNewSpaces, folderRow, indent, loadFolders } from "./side-folder-view.js";
@@ -16,6 +16,7 @@ import { foldersRecord, moveFolder, moveSpace, pruneFolders, setFolded } from ".
 import { agentMembers, agentsSeal, bySpace, shownAgents, spaceAgentRow, stateOf } from "./space-agents.js";
 import { archivedRows, dropTarget, sideOrder, sideTree, storedOrder, treeRows } from "./side-order.js";
 import { isWhereYouAre, strip, stripMembers, unifiedAgentRows } from "./unified-list.js";
+import { watchRoot } from "./watch.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -76,6 +77,12 @@ async function both(a, b) {
   if (failed) throw failed.reason;
   return done.map((d) => d.value);
 }
+
+// Whether a batch of changed paths in a repo's git folder can change a row: its branch or its counts. Git's objects, its lock
+// files and the index of a checkout cannot; an agent that runs git writes them in bursts. The repo itself, or no path, means anything.
+const UNSEEN = /^objects\/|\.lock$|^(?:worktrees\/[^/]+\/)?index$/;
+const movesRefs = (changed, repo) => !changed?.length
+  || changed.some((path) => !path.startsWith(`${repo}/`) || !UNSEEN.test(path.slice(repo.length + 1)));
 
 export const PALETTE = [
   ["ansi6", "Cyan"], ["ansi3", "Yellow"], ["ansi4", "Blue"],
@@ -141,7 +148,8 @@ export class SpaceList {
     this.busy = {}; // pane -> an agent working or a program in front of its shell
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its location key at the last look
-    this.watching = new Map(); // local repos' pending folder watches
+    this.isGitNews = false; // a look at git changed something a row shows, not drawn yet
+    this.watching = new Map(); // local repo -> its folder watch: { stop }
     // Spaces made while this runs wait (at most a moment) for their git, so a
     // worktree appears under its repo instead of jumping there.
     this.shown = new Set(spaces().map((s) => s.id));
@@ -158,6 +166,7 @@ export class SpaceList {
     this.activeAt = -1; // the active space's place among the list's children (headers and rows), -1 when not drawn
     this.machines = [];
     this.machinesLoaded = false;
+    this.ages = []; // the ages of the agents the last rows() drew (agesOf)
     try {
       this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
       if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
@@ -175,6 +184,8 @@ export class SpaceList {
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, cx => { if (window()?.visible) this.checkNew(cx); });
+    // The Agents list draws only itself, so the ages under the spaces have their own timer.
+    cx.timer.every(30000, cx => { if (window()?.visible && haveAged(this.ages)) cx.notify(); });
   }
 
   save(key, value) {
@@ -226,12 +237,15 @@ export class SpaceList {
       this.unsure.delete(k);
     }
     const repos = new Set(Object.values(this.git).filter(Boolean).map((g) => g.repo));
-    for (const [repo, pending] of this.watching) if (!repos.has(JSON.stringify([null, repo]))) {
+    for (const [repo, watch] of this.watching) if (!repos.has(JSON.stringify([null, repo]))) {
       this.watching.delete(repo);
-      pending.cancel();
+      watch.stop();
     }
     const due = new Set([...keys].filter((k) => !(k in this.git)));
-    for (const [id, k] of Object.entries(at)) if (this.at[id] && this.at[id] !== k && keys.has(k)) due.add(k);
+    for (const [id, k] of Object.entries(at)) if (this.at[id] && this.at[id] !== k && keys.has(k)) {
+      due.add(k);
+      this.isGitNews = true; // its row shows another place, also when the git there is the same as before
+    }
     this.at = at;
     const busy = {};
     for (const p of ps) {
@@ -264,13 +278,14 @@ export class SpaceList {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
+      let isNews = false, repaired = false;
       try {
         const known = await coreMachines();
         if (known) {
+          isNews = !this.machinesLoaded || JSON.stringify(known) !== JSON.stringify(this.machines);
           this.machines = known;
           this.machinesLoaded = true;
           // Another version may have re-paired the machine while this store was inactive.
-          let repaired = false;
           for (const machine of known) {
             if (machine.state !== "connected" || !Object.hasOwn(this.reconnecting, machine.name)) continue;
             if (this.reconnecting[machine.name].busy) continue;
@@ -280,7 +295,7 @@ export class SpaceList {
           if (repaired) this.save("machines.reconnecting", this.reconnecting);
         }
       } catch {}
-      cx.notify();
+      if (isNews || repaired) cx.notify();
     });
   }
 
@@ -342,13 +357,22 @@ export class SpaceList {
         this.pending.clear();
         let next = 0;
         await Promise.all(Array.from({ length: Math.min(AT_ONCE, keys.length) }, async () => {
-          while (next < keys.length) await this.check(keys[next++], cx);
+          while (next < keys.length) {
+            const key = keys[next++], before = this.gitSeen(key);
+            await this.check(key, cx);
+            if (this.gitSeen(key) !== before) this.isGitNews = true;
+          }
         }));
       }
       this.refreshing = false;
+      if (!this.isGitNews) return;
+      this.isGitNews = false;
       cx.notify();
     });
   }
+
+  // All the list uses of one place's git, to compare two looks: also whether it has answered, which the order waits for.
+  gitSeen(key) { return JSON.stringify([key in this.git, this.git[key], this.unsure.has(key)]); }
 
   // One place's git: branch, ahead/behind, its repo.
   async check(key, cx) {
@@ -393,24 +417,30 @@ export class SpaceList {
 
   watch(repo, cx) {
     if (this.watching.has(repo)) return;
-    const pending = watchFolder(repo);
-    this.watching.set(repo, pending);
-    cx.spawn(async (cx) => {
-      let current = pending;
-      try {
-        for (;;) {
-          await current;
-          if (this.watching.get(repo) !== current) return;
-          const mine = JSON.stringify([null, repo]);
-          const keys = Object.keys(this.git).filter((k) => this.git[k]?.repo === mine);
-          if (!keys.length) break;
-          this.refreshGit(keys, cx);
-          current = watchFolder(repo);
-          this.watching.set(repo, current);
+    const watch = { stop: null };
+    const isOn = () => this.watching.get(repo) === watch;
+    this.watching.set(repo, watch);
+    // The next batch that can change a row. A watch that fails is forgotten, so the next look at the repo starts another.
+    const nextChange = () => {
+      let pending = null;
+      const next = async () => {
+        try {
+          for (;;) {
+            pending = watchFolder(repo);
+            const changed = await pending;
+            if (!isOn() || movesRefs(changed, repo)) return []; // watchRoot's own filter is for a checkout: [] passes it
+          }
+        } catch (e) {
+          if (isOn()) this.watching.delete(repo);
+          throw e;
         }
-      } catch {}
-      if (this.watching.get(repo) === current) this.watching.delete(repo);
-    });
+      };
+      return Object.assign(next(), { cancel: () => pending?.cancel() });
+    };
+    watch.stop = watchRoot(cx, repo, isOn, (cx) => {
+      const mine = JSON.stringify([null, repo]);
+      this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
+    }, nextChange);
   }
 
   // The height is only the most: a popup is as tall as its items.
@@ -647,18 +677,23 @@ export class SpaceList {
       needs: hidden.some((row) => row.w.status === "blocked" || stateOf(inside(row)) === "blocked") || stateOf(away) === "blocked",
       open: this.archivedOpen, toggle: () => { this.archivedOpen = !this.archivedOpen; } });
     if (!this.archivedOpen) return [head];
+    this.noteAges([...hidden.flatMap(inside), ...away]);
     return [head,
       ...hidden.flatMap((row) => [this.row({ row, depth: 0 }, t, markFill(t, colors[row.w.id]), true),
         ...inside(row).flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0) + 24, "space"))]),
       ...away.flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0), "agent"))];
   }
 
+  // Called before the rows are made: an age that turns in between is then drawn once more, not left behind.
+  noteAges(members) { this.ages.push(...agesOf(members.map((m) => m.since))); }
+
   // Keeps what the title and the strip say. The keys for the next agent follow the drawing: the strip, then the spaces.
-  noteDrawn() {
+  noteDrawn(collapsed) {
     const { spaces: archived } = this.arranged.archived;
     const ids = this.order.filter((id) => !archived.includes(id));
     const members = ids.flatMap((id) => this.agentsIn(id)), top = stripMembers(members);
     this.drawn = { spaces: ids.length, members, strip: top };
+    if (!collapsed) this.noteAges([...top.needs, ...top.pinned]);
     setAgentOrder([...new Set([...top.needs, ...top.pinned, ...members].map((m) => m.agent.address))]);
   }
 
@@ -729,6 +764,7 @@ export class SpaceList {
     const members = shownAgents(this.agentsIn(w.id), this.isOpen(w.id));
     const row = this.row(item, t, fill);
     if (!members.length) return row;
+    this.noteAges(members);
     const here = { kind: "space", id: w.id };
     const left = indent(depth) + (tree ? 46 : 24);
     const isAfter = this.edgeOn(here) === "after";
@@ -759,12 +795,7 @@ export class SpaceList {
       .rounded(7)
       .when(isHere, (el) => el.bg(t.selected))
       .when(!isHere, (el) => el.hover((s) => s.bg(t.hover)));
-    return this.draggable(el, { kind: "space", id: w.id }, depth, t, () => run("space.select", { id: w.id }), !tree && !isArchived, !shown.length)
-      .on_hover((over, cx) => {
-        if (over) this.hovered = w.id;
-        else if (this.hovered === w.id) this.hovered = null;
-        cx.notify();
-      })
+    return hoverable(this.draggable(el, { kind: "space", id: w.id }, depth, t, () => run("space.select", { id: w.id }), !tree && !isArchived, !shown.length), this, w.id)
       .on_mouse_down("right", () => this.menu(r))
       .child(
         h_flex()
@@ -843,8 +874,9 @@ export class SpaceList {
     this.agents = bySpace(members);
     this.awayAgents = members.filter((m) => m.isAway);
     this.toggled = loadSpaceIds(agentList ? FOLDED : OPENED);
+    this.ages = [];
     const list = this.grouped(t, collapsed, sp, ms, colors);
-    if (agentList) this.noteDrawn();
+    if (agentList) this.noteDrawn(collapsed);
     return collapsed ? list : [...list, ...this.archivedSection(t, colors)];
   }
 }

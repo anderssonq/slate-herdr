@@ -22,6 +22,23 @@ export function age(ms) {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
+// What a view keeps of the ages it draws, from their start times: { at, label } each. Its timer draws again only when one reads differently now.
+export const agesOf = (starts) => {
+  const now = Date.now();
+  return starts.filter(Number.isFinite).map(at => ({ at, label: age(now - at) }));
+};
+export const haveAged = (ages) => {
+  const now = Date.now();
+  return ages.some(({ at, label }) => age(now - at) !== label);
+};
+
+// `owner.hovered` is `key` while the pointer is on the row. Only a change draws: the leave of a row can come after the enter of the next.
+export const hoverable = (el, owner, key) => el.on_hover((over, cx) => {
+  if (over === (owner.hovered === key)) return;
+  owner.hovered = over ? key : null;
+  cx.notify();
+});
+
 export function appIcon(program, size, t) {
   if (!program?.icon) return null;
   return program.tint

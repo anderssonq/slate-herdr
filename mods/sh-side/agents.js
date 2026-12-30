@@ -3,9 +3,10 @@ import { h_flex } from "gpui-base";
 import { agents, machines, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions } from "herdr";
 import { ARCHIVE_KEY, isArchivedAgent, machineOf, prunedAgents } from "./archive.js";
 import { helperName, labelsFor } from "./agent-labels.js";
-import { CHANGED_KEY, age, agedState, agentTitle, appIcon, families, isListed, topState, urgency } from "./agent-rows.js";
+import { CHANGED_KEY, age, agedState, agentTitle, agesOf, appIcon, families, haveAged, hoverable, isListed, topState, urgency } from "./agent-rows.js";
 import { workingMark } from "./motion.js";
 import { archive, archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
+import { isUnified } from "./side-view.js";
 
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
@@ -34,8 +35,10 @@ const saveHelperChoices = choices => localStorage.setItem("helpers.folded", JSON
 export class AgentList {
   static mark = mark; // for the Spaces list: the exports of this file stay those of the shipped one
 
-  constructor(cx, persist) {
+  // `unified`: this is the list of the one-list view, else that of the Agents block. Only the one in use works on its timer.
+  constructor(cx, persist, unified = false) {
     this.persist = persist;
+    this.ages = []; // the ages the last rows() drew (agesOf); the one-list view keeps its own (spaces.js)
     this.idleOpen = localStorage.getItem("idle.open") === "true";
     this.folded = new Set();
     this.archivedOpen = false; // the Archived section: folded at each start
@@ -48,9 +51,9 @@ export class AgentList {
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
 
     if (persist) cx.timer.every(30000, cx => {
-      if (!window()?.visible) return;
+      if (!window()?.visible || isUnified() !== unified) return;
       this.forgetEnded();
-      if (agents().length) cx.notify();
+      if (haveAged(this.ages)) cx.notify();
     });
   }
 
@@ -218,15 +221,11 @@ export class AgentList {
     const pic = appIcon(a.program, 15, t);
     const full = byPriority || a.pinned || archived !== null;
     const title = full ? a.space_name || label : agentTitle(a, { label, detail });
-    return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
+    this.ages.push({ at: this.changed[a.address].at, label: duration });
+    return hoverable(h_flex().id(`agent-${a.address}`), this, a.address).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
       .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
-      .on_hover((over, cx) => {
-        if (over) this.hovered = a.address;
-        else if (this.hovered === a.address) this.hovered = null;
-        cx.notify();
-      })
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
         .when(members.length > 0 && !forced, icon => icon.on_click(this.toggleHelpers(a, folded)))))
@@ -276,6 +275,7 @@ export class AgentList {
   rows(t, rail) {
     const { list, store, family, now } = this.read();
     const { listed, helpers } = family;
+    this.ages = [];
     const drawn = list.filter(a => rail || isListed(a, family)).map(a => ({ agent: a, state: family.state(a) }));
     const top = drawn.filter(({ agent }) => !isArchivedAgent(store, agent));
     const away = drawn.filter(({ agent }) => isArchivedAgent(store, agent));

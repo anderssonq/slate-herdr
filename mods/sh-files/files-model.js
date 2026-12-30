@@ -99,6 +99,15 @@ export function treeRows({ root, entries, folders, selected, marks, ignored, pic
   return out;
 }
 
+// ---- whether a read found the same as the one before ----
+const sameList = (a, b) => a.length === b.length && a.every((e, i) => e.name === b[i].name && e.dir === b[i].dir);
+export const sameEntries = (a, b) => a.size === b.size && [...a].every(([path, list]) => b.has(path) && sameList(list, b.get(path)));
+export const sameSet = (a, b) => a.size === b.size && [...a].every((v) => b.has(v));
+export const sameMarks = (a, b) => {
+  const paths = Object.keys(a);
+  return paths.length === Object.keys(b).length && paths.every((path) => a[path] === b[path]);
+};
+
 // ---- the words of the states (edge cases) ----
 export function filesState({ folder, remote, loading, error, rowCount }) {
   if (!folder) return { kind: "no-folder", text: "No folder for this space" };
