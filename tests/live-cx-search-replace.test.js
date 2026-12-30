@@ -266,7 +266,9 @@ test("AC-D5-UNDO-1 + AC-D5-OUT-1 end to end: Review, Replace, Search runs again 
   assert.ok(await u.settle((x) => x.node("replace-undo")), JSON.stringify(u.words()));
   assert.deepEqual(world(s.dir), before, "opening the way back writes nothing");
   u.press("replace-undo");
-  assert.ok(await u.settle(() => readText(s.dir, "a.js") === "needle one\n"), "the file is back");
+  // The undo writes one file after the other: wait for both.
+  await u.settle(() => readText(s.dir, "a.js") === "needle one\n" && readText(s.dir, "sub/b.js") === "x needle\n");
+  assert.equal(readText(s.dir, "a.js"), "needle one\n", "the file is back");
   assert.equal(readText(s.dir, "sub/b.js"), "x needle\n");
   assert.ok(await m.settle((x) => x.rows().length === 2), "Search ran again: the hits are back");
   assert.deepEqual(host.calls.writes.filter((w) => !w.done), []);
