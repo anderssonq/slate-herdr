@@ -2,6 +2,22 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.10.1
+
+After an update, copy these mods: `sh-changes`, `sh-git`, `sh-files`, `sh-side`, `sh-vault`, `sh-browser`, `sh-rail`, `sh-pane` and
+`sh-subagents`. The layout, the keys and the themes do not change.
+
+### Changed
+- Herdr draws and reads less while nothing changes. Changes, Git, Files and the sidebar draw again only when a read brings something new,
+  and Git reads the history only when a branch, a tag or a HEAD moved. In the demo window, with an agent that writes files and Files shown:
+  from 6-8 % of CPU to 4-6 %. At rest it is the same as before, 2-5 %.
+- Files, Vault and the sidebar wait for a short quiet (0.6 s, at most 2.5 s) after a burst of writes before they read again. Vault reads
+  nothing while it is hidden, and reads when you show it.
+- While another app is in front, Changes, Git, Files and the count of the rail read at a third of their rate. The notice of a finished
+  subagent keeps its rate.
+- The list of local servers of Browser reads when you show it and every 30 s, not every 5 s.
+- The header of a pane with no working subagent reads every 15 s.
+
 ## 1.10.0
 
 After an update, copy these mods: `sh-menu` (new), `sh-vault`, `sh-files`, `sh-rail` and `sh-palette`. Also copy
