@@ -10,10 +10,11 @@ import { panelState } from "./panel.js";
 import { fullProps, fullOn } from "./full.js";
 import { isDark, TYPE } from "./tokens.js";
 import { card, moduleHeader, Button, sectionHeader, sectionStack, divider, stateLine } from "./ui.js";
-import { ensureOpen, sectionsKey, readSections, applyResize, toggleCollapsed, toggleMax } from "./sections.js";
+import { ensureOpen, sectionsKey, readSections, applyResize, toggleCollapsed, toggleMax, openBodies } from "./sections.js";
 import { sharedLock } from "./lock-shared.js";
 import { io, watchRoot } from "./changes-io.js";
-import { readChanges, readPatch, readSignatures, sameBody } from "./changes-read.js";
+import { due } from "./idle.js";
+import { readChanges, readPatch, readSignatures, sameBody, sameRead } from "./changes-read.js";
 import { branchLabel, headerText, rowActions, viewState } from "./changes-model.js";
 import {
   DIFF_KEY, isOneBar, isWide, readDiffPrefs, viewRows, colsOf, splitReason, viewReason, sameLayout, nextUnviewed, drawnRows, listChild, anchorIndex, titleRows,
@@ -96,9 +97,10 @@ export default class Module extends View {
     this.sigs = new Map();
     this.sigTicket = 0;
     cx.spawn(async (cx) => {
-      for (;;) {
+      for (let tick = 1; ; tick++) {
         await cx.sleep(POLL_MS);
-        if (!checking() && window()?.visible && this.cwd && this.shown() && !this.remote()) await this.refresh(cx);
+        // A third of the rate while Herdr is not the app in front (idle.js); the folder watch still reads at once.
+        if (!checking() && window()?.visible && due(window().active, tick) && this.cwd && this.shown() && !this.remote()) await this.refresh(cx);
       }
     });
   }
@@ -142,7 +144,9 @@ export default class Module extends View {
     const read = ofPick(await readChanges(io, { cwd, on: null }), pin);
     if (ticket !== this.readTicket || cwd !== this.cwd || pin !== this.pin) return;
     this.loading = false;
-    this.read = read;
+    // The same answer as the one on screen: its objects stay and nothing is drawn again (a redraw draws the whole window).
+    const same = sameRead(this.read, read), marked = this.noSig.size > 0;
+    if (!same) this.read = read;
     if (read.state === "ready") {
       // Another repo: the card, the press read and an old outcome go. The same repo keeps them through a poll.
       if (read.root !== this.repoRoot) { this.gate.drop(read.root, null); this.sigs = new Map(); }
@@ -161,7 +165,7 @@ export default class Module extends View {
       this.body = null;
       this.sigs = new Map();
     }
-    cx.notify();
+    if (!same || marked) cx.notify();
     if (read.state === "ready") await Promise.all([this.selected ? this.loadBody(cx) : null, this.loadMarks(cx)]);
   }
 
@@ -182,7 +186,10 @@ export default class Module extends View {
       if (marks[key] !== sig) { raw = withViewed(raw, root, key, null); changed = true; } else next.set(key, sig);
     }
     if (changed) setShared(VIEWED_KEY, raw);
-    if (next.size || this.sigs.size) { this.sigs = next; cx.notify(); }
+    // The same signatures as before draw nothing new; a mark that went does.
+    const still = next.size === this.sigs.size && [...next].every(([key, sig]) => this.sigs.get(key) === sig);
+    this.sigs = next;
+    if (!still || changed) cx.notify();
   }
 
   // The selected row of the new read: the same file and list, else the same file, else the first row.
@@ -517,11 +524,12 @@ export default class Module extends View {
       act: (row, action, c) => this.act(row, action, c), discard: (row, c) => this.discard(row, c),
       menu: (row, e, c) => openRowMenu(this, row, e, c), key: (e, c) => keyDown(this, e, c), press: grab,
     };
-    const lists = listView(t, {
+    // A view is built only where it is drawn: a collapsed section costs nothing.
+    const lists = () => listView(t, {
       staged: this.read.staged, notStaged: this.read.notStaged, selected: selected && rowKey(selected), hovered: this.hovered, viewed: viewed.keys,
       ctx, icons: iconsOn(panelState(layout()).modules), dark, focus: this.focus, scroll: this.listScroll,
     }, on);
-    const diff = diffView(t, dark, {
+    const diff = () => diffView(t, dark, {
       file: selected, pill: acts?.pill ?? null, prefs: look.prefs, wide: look.wide, oneBar: look.oneBar, note: look.note, viewed: Boolean(selected && viewed.keys.has(rowKey(selected))),
       splitReason: look.splitReason, wrapReason: look.wrapReason, wholeReason: look.wholeReason, whole: Boolean(body?.open.whole),
       viewReason: selected ? viewReason(selected, this.noSig) : null, cols: look.cols, rows: look.rows, picture: look.picture,
@@ -545,14 +553,16 @@ export default class Module extends View {
     if (!look.column) this.column.drop();
     if (look.wide) {
       const bar = sectionHeader(t, { id: "lists", title: "Files", collapsible: false, buttons, dir: "mods/sh-changes" });
-      return [wideView(t, { bar, lists, commit, diff, files: look.prefs.files, width: look.column, drag: this.column.handle(() => this.width) })];
+      return [wideView(t, { bar, lists: lists(), commit, diff: diff(), files: look.prefs.files, width: look.column, drag: this.column.handle(() => this.width) })];
     }
     const headers = {
       lists: { buttons, onToggle: (_e, c) => this.toggle("lists", false, c), onMax: (_e, c) => this.toggle("lists", true, c) },
       diff: { onToggle: (_e, c) => this.toggle("diff", false, c), onMax: (_e, c) => this.toggle("diff", true, c) },
     };
+    const views = { lists, diff }, state = this.sections();
+    const bodies = openBodies(state, SPEC, views);
     const stack = sectionStack(t, {
-      module: "changes", state: this.sections(), spec: SPEC, bodies: { lists, diff }, headers, onResize: (sizes) => this.resize(sizes),
+      module: "changes", state, spec: SPEC, bodies, headers, onResize: (sizes) => this.resize(sizes),
     });
     return [stack, divider(t), commit];
   }

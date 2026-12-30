@@ -12,17 +12,17 @@ import { Button, card, moduleHeader, divider, stateLine, sectionStack } from "./
 import { fullProps } from "./full.js";
 import { ensureOpen, readSections, sectionsKey, applyResize, endEmptyMax, foldEmpty, toggleCollapsed, toggleMax } from "./sections.js";
 import { sharedLock } from "./lock-shared.js";
-import { refsKey } from "./git-model.js";
 import { pickAgent } from "./context.js";
 import { ofPick } from "./worktrees.js";
 import { WorktreeBar, placeNow } from "./worktree-bar.js";
 import { GitGate } from "./git-gate.js";
 import { io, sendToAgent } from "./git-io.js";
 import { watchRoot } from "./watch.js";
+import { due } from "./idle.js";
 import { readGit, readCommitFiles, readCommitPatch, readBody, readStashFiles } from "./git-read.js";
 import {
   headerModel, pillsOf, yesLabel, historyModel, stepCommit, stepFile, detailModel, nextOpen, hashText, sendPlan, gitState,
-  UNCOMMITTED, compareWords, messageModel, withRefsClosed,
+  UNCOMMITTED, compareWords, messageModel, withRefsClosed, settle, openStack,
 } from "./git-view-model.js";
 import { headerContext, pillRow, historyView, fileLogBar } from "./git-history-view.js";
 import { noticeView } from "./git-confirm-view.js";
@@ -89,9 +89,9 @@ export default class Module extends View {
     this.shape = null;
     this.forget();
     cx.spawn(async (cx) => {
-      for (;;) {
+      for (let tick = 1; ; tick++) {
         await cx.sleep(POLL_MS);
-        if (!checking() && window()?.visible && this.cwd && this.shown() && !this.remote()) await this.refresh(cx);
+        if (!checking() && window()?.visible && due(window().active, tick) && this.cwd && this.shown() && !this.remote()) await this.refresh(cx);
       }
     });
   }
@@ -149,13 +149,13 @@ export default class Module extends View {
     return this.compare?.commit ?? this.stash ?? this.commitOf(this.selected);
   }
 
-  // Reads the repo of the folder shown. Later reads keep the rows (and the pages loaded by Load more) until the new ones land.
-  async refresh(cx) {
+  // Reads the repo of the folder shown. Later reads keep the rows (and the pages loaded by Load more) until the new ones land. `whole` (after a write): the history is read also when no ref moved.
+  async refresh(cx, whole = false) {
     const { cwd, pin } = this;
     if (!cwd || this.remote()) return;
-    const ticket = ++this.readTicket;
+    const ticket = ++this.readTicket, shown = this.read;
     this.loading = true;
-    const read = ofPick(await readGit(io, { cwd, on: null }), pin);
+    const read = ofPick(await readGit(io, { cwd, on: null }, { last: whole ? null : shown }), pin);
     if (ticket !== this.readTicket || cwd !== this.cwd || pin !== this.pin) return;
     this.loading = false;
     noteRequest(this);
@@ -166,7 +166,8 @@ export default class Module extends View {
       this.lose({ state: "error", error: String(error?.message ?? error) });
     }
     readRequest(this, cx);
-    cx.notify();
+    // The same read stayed on screen (take): nothing is drawn again, a redraw draws the whole window. A new minute draws the ages.
+    if (this.read !== shown || this.shape?.from[4] !== Math.floor(Date.now() / 60000)) cx.notify();
   }
 
   take(read, cx) {
@@ -177,9 +178,8 @@ export default class Module extends View {
       this.gate.drop(read.root, null);
       this.forget();
     }
-    // Same refs and HEAD: the history did not change, so the pages loaded with Load more stay.
-    const still = same && refsKey(old.snap) === refsKey(read.snap), kept = still && old.commits.length > read.commits.length;
-    this.read = kept ? { ...read, commits: old.commits, hasMore: old.hasMore } : read;
+    const { still, read: next } = settle(same ? old : null, read);
+    this.read = next;
     this.follow(read.root, cx);
     if (!still) {
       checkCompare(this, cx);
@@ -448,7 +448,7 @@ export default class Module extends View {
   async finish(pending, cx) {
     const outcome = await pending;
     cx.notify();
-    if (outcome) await this.refresh(cx);
+    if (outcome) await this.refresh(cx, true);
   }
 
   // ---- render ----
@@ -505,17 +505,16 @@ export default class Module extends View {
     const pills = pillRow(t, pillsOf(read.snap, this.lock.busy), { press: (action, c) => this.press(action, c) });
     const history = this.historyOf(read), pr = marksFor(this)[`refs/heads/${read.snap.branch}`];
     const bar = this.fileLog && fileLogBar(t, dark, this.fileLog.path, (c) => closeFileHistory(this, c));
-    const list = history.empty
+    const list = () => (history.empty
       ? div().flex().flex_col().flex_1().min_h(0).child(stateLine(t, history.empty))
       : historyView(t, dark, history, this.handle, this.narrow, bar, {
         down: ({ modifiers }) => { this.modified = Boolean(modifiers.platform || modifiers.shift); },
         item: (key, c) => this.item(key, c), menu: (key, e, c) => openCommitMenu(this, key, e, c),
         narrow: (is, c) => { if (is !== this.narrow) { this.narrow = is; c.notify(); } },
-      });
+      }));
     const empty = this.empty = [!this.selectedCommit() && "detail", !read.snap.refs.length && this.refs.stashes?.length === 0 && "refs"].filter(Boolean);
-    const refs = this.refsOpen() ? refsSection(this, t, dark, read.snap, (key, e, c) => openRefMenu(this, key, e, c)) : null;
     const stack = sectionStack(t, {
-      module: "git", state: foldEmpty(this.sections(), empty), spec: SPEC, bodies: { history: list, detail: this.detailCard(t, dark, read), refs },
+      module: "git", ...openStack(foldEmpty(this.sections(), empty), SPEC, { history: list, detail: () => this.detailCard(t, dark, read), refs: () => refsSection(this, t, dark, read.snap, (key, e, c) => openRefMenu(this, key, e, c)) }),
       headers: { history: this.sectionHeader("history"), detail: this.sectionHeader("detail"), refs: this.sectionHeader("refs") },
       onResize: (sizes) => setShared(sectionsKey("git"), applyResize(endEmptyMax(this.sections(), empty), SPEC, sizes, empty)),
     });

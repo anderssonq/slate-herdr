@@ -6,8 +6,10 @@ import { View } from "gpui-kit";
 import { EditorState, InputState, ScrollHandle } from "gpui-base";
 import {
   theme, settings, agents, spaces, focused, run, notify, nextCommand, shared, setShared, props, checking, watchFolder, readTextFile,
+  layout, window,
 } from "herdr";
 import { isDark } from "./tokens.js";
+import { panelState } from "./panel.js";
 import { fullProps } from "./full.js";
 import { askLink } from "./browser-link.js";
 import { Button, card, moduleHeader, sectionStack } from "./ui.js";
@@ -17,7 +19,7 @@ import { backoffMs, mergeChanged, touches, underVault } from "./notes-io.js";
 import { extrasOf } from "./palette.js";
 import { MENU_KEY, pendingMenu } from "./menu.js";
 import { MenuPopup, openMenu } from "./menu-view.js";
-import { applyResize, endEmptyMax, foldEmpty, ensureOpen, panelsOf, readSections, sectionsKey, toggleCollapsed, toggleHidden, toggleMax } from "./sections.js";
+import { applyResize, endEmptyMax, foldEmpty, ensureOpen, openBodies, readSections, sectionsKey, toggleCollapsed, toggleHidden, toggleMax } from "./sections.js";
 import { checkNoteName, folderLabel } from "./note-prompt.js";
 import { movedState, removedState, safeRel } from "./note-actions.js";
 import {
@@ -40,6 +42,9 @@ const SECTIONS = sectionsKey("vault");
 const PROPS_KEY = "slate-herdr.vault.props";
 const HANDLED_KEY = `${MENU_KEY}.handled.${MOD}`;
 const KEEP_HANDLED = 16;
+// The waits of lib/watch.js. Its watchRoot does not fit: it names no paths, skips folders called "build", and ends when the watch fails.
+const QUIET_MS = 600;
+const MAX_WAIT_MS = 2500;
 const OPEN_KEY = "slate-herdr.open";
 const NOT_IN_VAULT = "That note is not in the vault shown";
 const HOLDS_ACTIONS = "note";
@@ -69,6 +74,8 @@ export default class Vault extends View {
     this.entries = new Map(); this.folders = new Set(); this.all = []; this.order = null; this.obsidian = null;
     this.listError = null; this.loading = false; this.again = undefined; this.watchHandle = null; this.readTicket = 0;
     this.index = null;
+    // The changed paths of the quiet period that runs (or null), and the ones that wait to be read.
+    this.batch = null; this.unread = new Set();
     this.note = null; this.loaded = ""; this.text = ""; this.editor = null; this.conflict = null; this.notice = null; this.asking = null;
     this.docs = readerMemo();
     // The tree and the reader are drawn anew at times (Edit, a section that opens): the handles keep where they were.
@@ -140,6 +147,7 @@ export default class Vault extends View {
     this.vault = path; this.generation++;
     this.entries = new Map(); this.folders = new Set(); this.all = []; this.order = null; this.obsidian = null; this.listError = null;
     this.loading = false; this.again = undefined; this.index = null;
+    this.batch = null; this.unread = new Set();
     Object.assign(ui, { naming: null, error: null, confirm: null, flash: null });
     if (!path) return;
     this.load(cx);
@@ -190,8 +198,7 @@ export default class Vault extends View {
           if (this.generation !== generation) return;
           failures = 0;
           if (!changed.length || changed.every((p) => underVault([p], vault) && hidden(vault, p))) continue;
-          this.load(cx2, changed);
-          this.refreshNote(cx2, changed);
+          this.collect(cx2, changed);
         } catch {
           if (this.generation !== generation) return;
           failures++;
@@ -199,6 +206,37 @@ export default class Vault extends View {
         }
       }
     });
+  }
+
+  // One read per quiet period, with every path of it; the wait from the first change is capped, so constant writes still show.
+  collect(cx, changed) {
+    const batch = this.batch ??= { paths: new Set(), since: Date.now(), turn: 0 };
+    for (const path of changed) batch.paths.add(path);
+    const turn = ++batch.turn, left = () => MAX_WAIT_MS - (Date.now() - batch.since);
+    cx.spawn(async (cx2) => {
+      await cx2.sleep(Math.max(0, Math.min(QUIET_MS, left())));
+      // Read already, of another vault, or a newer change waits in its place.
+      if (this.batch !== batch || (batch.turn !== turn && left() > 0)) return;
+      this.batch = null;
+      for (const path of batch.paths) this.unread.add(path);
+      this.readUnread(cx2);
+    });
+  }
+
+  // Someone can see Vault: the window is visible and Vault is the child shown of the side panel. A layout without that panel cannot say, so
+  // it counts as shown.
+  shown() {
+    const { hidden: closed, active } = panelState(layout());
+    return window()?.visible !== false && !closed && (active === undefined || active === "vault");
+  }
+
+  // Reads what changed on disk, once. Not shown: it waits, and the render that shows Vault again reads it.
+  readUnread(cx) {
+    if (!this.shown() || !this.unread.size) return;
+    const changed = [...this.unread];
+    this.unread.clear();
+    this.load(cx, changed);
+    this.refreshNote(cx, changed);
   }
 
   toggleFolder(path, cx) {
@@ -740,6 +778,7 @@ export default class Vault extends View {
     this.followVault(cx);
     this.takeMenu(cx);
     this.readRequest(cx);
+    this.readUnread(cx);
     const state = vaultState({ vault: this.vault, loading: this.loading && this.all.length === 0, error: this.listError });
     const editing = Boolean(this.editor);
     // The module header holds the name, the vault name, Views and Expand (R58b); New note, Edit and Send are in the Note section header.
@@ -762,7 +801,7 @@ export default class Vault extends View {
       graph: () => graphView(t, dark, extras, { graph: this.index ? localGraph(this.index, this.note) : { nodes: [], edges: [] }, width: this.width }, on),
     };
     // Only the views that are drawn open are built: a hidden or collapsed view costs nothing.
-    const open = Object.fromEntries(panelsOf(sections, SPEC).filter((p) => !p.collapsed).map((p) => [p.id, bodies[p.id]()]));
+    const open = openBodies(sections, SPEC, bodies);
     const naming = ui.naming;
     const parts = [
       header,

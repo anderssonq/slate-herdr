@@ -7,12 +7,15 @@ import { changedCount, statusArgs } from "./badge.js";
 import { animated } from "./motion.js";
 import { chipsOf, folderLabel, nameOf, readable } from "./pane-model.js";
 import { panelState, routeModule } from "./panel.js";
-import { RAIL_MS, countWorking, oneReader, readSnapshot, showCommands } from "./subagents.js";
+import { RAIL_MS, countWorking, oneReader, showCommands } from "./subagents.js";
 import { alpha } from "./tokens.js";
 
 const WIDE = 520; // px of header from which the buttons have words
 const ROOM = 300; // px from which they fit beside the split, zoom and close buttons
 const SETTLE_MS = 250; // a folder must stay this long before it is read: a script can walk through many
+// The subagents of a pane at rest (its agent does not work and no subagent does) are read every third round of RAIL_MS.
+const REST_MS = 14000; // under three rounds
+const AT_REST = ["idle", "done", "blocked"]; // a state that is not known is not rest
 const levelOf = (width) => (width >= WIDE ? 2 : width >= ROOM ? 1 : 0);
 // The light: soft and still, or, with the option "Animations" on, it breathes from dim to soft and back. FADE is how long it takes to come and to leave.
 const EDGE = 8; // the corner radius of the pane in the layout: the light starts where the corner ends
@@ -54,6 +57,7 @@ export default class Pane extends View {
     this.terminal = null;
     this.ticket = 0;
     this.reader = oneReader({ hc, exec, readTextFile, home });
+    this.calm = { reads: 0, at: 0 }; // the reads in a row that found the pane at rest, and when the last one started
     this.chips = []; // the buttons of the last draw
     this.light = { working: false, drawn: false, lit: false };
     cx.spawn(async (cx) => {
@@ -82,9 +86,14 @@ export default class Pane extends View {
   async readSubagents(cx) {
     const p = this.me();
     if (!this.onScreen(p)) return;
-    const { terminal } = p, ticket = ++this.ticket;
-    const snap = await readSnapshot({ target: terminal ? { terminal } : null, pane: p, remote: false }, this.reader.deps);
+    const { terminal } = p, rest = AT_REST.includes(p.status), at = Date.now(), age = at - this.calm.at;
+    // Two reads in a row, not one: the first can use an answer from before the agent stopped, with a subagent missing.
+    if (rest && this.calm.reads > 1 && age >= 0 && age < REST_MS) return;
+    const ticket = ++this.ticket;
+    const snap = await this.reader.snapshot({ target: terminal ? { terminal } : null, pane: p, remote: false });
     if (ticket !== this.ticket || snap.kind === "failed" || this.me()?.terminal !== terminal) return;
+    const busy = !rest || (snap.kind === "ok" && snap.rows.some((r) => r.state === "working"));
+    this.calm = { reads: busy ? 0 : this.calm.reads + 1, at };
     const n = snap.kind === "ok" ? countWorking(snap.rows) : 0;
     if (n !== this.subagents) { this.subagents = n; cx.notify(); }
   }
@@ -148,6 +157,7 @@ export default class Pane extends View {
       if (p.terminal !== this.terminal) this.subagents = 0;
       this.cwd = p.cwd;
       this.terminal = p.terminal;
+      this.calm = { reads: 0, at: 0 };
       cx.spawn(async (cx) => {
         await cx.sleep(SETTLE_MS);
         if (p.cwd === this.cwd && p.terminal === this.terminal) await this.read(cx);

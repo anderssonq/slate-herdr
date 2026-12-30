@@ -3,12 +3,13 @@
 import { View, div, svg } from "gpui-kit";
 import { exec, run, layout, theme, shared, setShared, nextCommand, window, focused, spaces, panes, terminals, hc, home, notify, appHome, readTextFile, writeTextFile, checking } from "herdr";
 import { FULL_KEY, panelState, moduleCommands, toggleCommands, routeModule } from "./panel.js";
-import { RAIL_MS, followTarget, oneReader, readSnapshot, noticeStep, countWorking, badgeText, showCommands } from "./subagents.js";
+import { RAIL_MS, followTarget, oneReader, noticeStep, countWorking, badgeText, showCommands } from "./subagents.js";
 import { toggleFull } from "./full.js";
 import { syncSheet, sheetOf, borderOf, GLASS_IDS } from "./glass.js";
 import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, railTarget } from "./rail-order.js";
 import { changedCount, statusArgs } from "./badge.js";
 import { isDark } from "./tokens.js";
+import { due } from "./idle.js";
 import { PIN_KEY, WORKTREES_KEY, changedElsewhere, listFor, placeOf, rootOf } from "./worktrees.js";
 
 const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Subagents"], ["browser", "Browser"]];
@@ -48,8 +49,9 @@ export default class Rail extends View {
       }
     });
     cx.spawn(async (cx) => {
-      for (;;) {
-        if (!checking() && window()?.visible) await this.refresh(cx);
+      // A third of the rate while Herdr is not the app in front (idle.js). The first round always reads.
+      for (let tick = 0; ; tick++) {
+        if (!checking() && window()?.visible && (tick === 0 || due(window().active, tick))) await this.refresh(cx);
         await cx.sleep(POLL_MS);
       }
     });
@@ -122,7 +124,9 @@ export default class Rail extends View {
     const ticket = ++this.subTicket;
     const target = this.subTarget;
     const pane = target ? panes().find((p) => p.terminal === target.terminal) ?? null : null;
-    const snap = await readSnapshot({ target, pane, remote: this.isRemote() }, this.subReader.deps);
+    // Always a new read, or the one in flight: the number and the notices of the rail never come from an answer made before
+    // a /clear or before the focus came. The pane headers use what the rail reads.
+    const snap = await this.subReader.snapshot({ target, pane, remote: this.isRemote() }, 0);
     if (ticket !== this.subTicket) return;
     if (snap.kind === "failed") return;
     const count = snap.kind === "ok" ? countWorking(snap.rows) : 0;

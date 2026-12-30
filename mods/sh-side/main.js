@@ -31,7 +31,7 @@ export default class SheetSide extends View {
       this.worktrees = new WorktreesWatch(cx);
       this.scroll = ScrollHandle.new();
       // For the one-list view: the Agents block is hidden there, and does not even start when Herdr opens with that view.
-      this.agents = new AgentList(cx, persist);
+      this.agents = new AgentList(cx, persist, true);
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
     }

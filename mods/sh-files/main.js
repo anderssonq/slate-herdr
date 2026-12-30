@@ -6,12 +6,13 @@
 import { View, div } from "gpui-kit";
 import { InputState, EditorState, ScrollHandle } from "gpui-base";
 import {
-  spaces, panes, focused, agents, shared, setShared, theme, notify, watchFolder, layout, props, checking, nextCommand, writeTextFile, closeOverlay,
+  spaces, panes, focused, agents, shared, setShared, theme, notify, watchFolder, layout, props, checking, nextCommand, writeTextFile, closeOverlay, window,
 } from "herdr";
 import { isDark } from "./tokens.js";
 import { Button, card, sectionStack, stateLine } from "./ui.js";
 import { locate, capEntries, ancestors, languageOf, relativeTo } from "./files-tree.js";
-import { relevant, DEBOUNCE_MS } from "./changes.js";
+import { watchRoot } from "./watch.js";
+import { due } from "./idle.js";
 import { panelState } from "./panel.js";
 import { pickAgent } from "./context.js";
 import { PIN_KEY, placeOf, readPin } from "./worktrees.js";
@@ -19,11 +20,11 @@ import { WorktreeBar } from "./worktree-bar.js";
 import { fullProps } from "./full.js";
 import { MENU_KEY, pendingMenu } from "./menu.js";
 import { MenuPopup, openMenu } from "./menu-view.js";
-import { applyResize, endEmptyMax, foldEmpty, ensureOpen, readSections, sectionsKey, toggleCollapsed, toggleMax } from "./sections.js";
+import { applyResize, endEmptyMax, foldEmpty, ensureOpen, openBodies, readSections, sectionsKey, toggleCollapsed, toggleMax } from "./sections.js";
 import {
   emptyTree, toggleFolder, collapseAll, selectFile, revealPath, filesState, previewModel, copyPathText, folderName,
   sendPlan, openRequest, requestOutside, nextPlace, syntaxOf, previewMenu, hitRange, movedPath, editGuard, saveFile, leavePlan,
-  footerOf, utf8Length,
+  footerOf, utf8Length, sameEntries, sameMarks, sameSet,
 } from "./files-model.js";
 import { listFolder, readStatus, readFile, sendToAgent } from "./files-io.js";
 import { MAC_ONLY } from "./files-ops-model.js";
@@ -59,6 +60,7 @@ export default class Module extends View {
     this.worktrees = this.fileWindow ? null : new WorktreeBar("mods/sh-files", cx);
     this.context = null;
     this.tree = emptyTree();
+    this.polls = 0;
     this.entries = new Map();
     this.marks = {};
     this.repo = undefined;
@@ -72,7 +74,9 @@ export default class Module extends View {
     if (this.fileWindow) this.windowFocus = cx.focus_handle();
     this.treeScroll = ScrollHandle.new();
     this.loading = false;
-    this.dirty = false;
+    // The read asked while one runs: null, "quiet" or "loud" (see refresh). drewLoading: the last render showed "Loading…".
+    this.next = null;
+    this.drewLoading = false;
     this.error = null;
     this.limited = false;
     this.doc = null;
@@ -147,9 +151,10 @@ export default class Module extends View {
     return !state.hidden && state.active === "files";
   }
 
-  // The poll runs only while shown.
+  // The poll runs only while shown, in a window that is visible, and at a third of its rate while Herdr is not the app in front
+  // (idle.js): the folder watch still reads at once.
   poll(cx) {
-    if (this.shown()) this.refresh(cx);
+    if (window()?.visible && due(window().active, ++this.polls) && this.shown()) this.refresh(cx, { quiet: true });
   }
 
   // The folder located from the focus, or the picked worktree of its repo; a remote space is not read (R22).
@@ -171,7 +176,7 @@ export default class Module extends View {
   }
 
   switchTo(place, cx) {
-    this.context?.watching?.cancel?.();
+    this.context?.stopWatch?.();
     // The cards of the old place go. A copy that only now opens its first place keeps the cards of the other copies.
     if (this.context) Object.assign(ui, { confirm: null, renaming: null, notice: null, naming: null, nameError: null });
     this.context = place;
@@ -188,7 +193,7 @@ export default class Module extends View {
     this.error = null;
     this.limited = false;
     this.loading = false;
-    this.dirty = false;
+    this.next = null;
     this.refresh(cx);
     this.watch(place, cx);
   }
@@ -199,40 +204,22 @@ export default class Module extends View {
 
   watch(context, cx) {
     if (!context.cwd || context.remote) return;
-    cx.spawn(async (cx2) => {
-      try {
-        while (this.current(context)) {
-          context.watching = watchFolder(context.cwd);
-          const batch = await context.watching;
-          if (this.current(context) && relevant(batch, context.cwd)) this.schedule(context, cx2);
-        }
-      } catch {
-        // No watch: the poll still refreshes.
-      }
-    });
-  }
-
-  // One refresh after the quiet window: batches that arrive meanwhile join it (the window is far below the 2500 ms cap).
-  schedule(context, cx) {
-    if (context.waiting) return;
-    context.waiting = true;
-    cx.spawn(async (cx2) => {
-      await cx2.sleep(DEBOUNCE_MS);
-      context.waiting = false;
-      if (!this.current(context)) return;
-      // Not shown: the next render or poll that finds it shown reads again.
-      if (this.shown()) this.refresh(cx2);
+    // Not shown: the next render or poll that finds it shown reads again.
+    context.stopWatch = watchRoot(cx, context.cwd, () => this.current(context), (cx2) => {
+      if (this.shown()) this.refresh(cx2, { quiet: true });
       else context.stale = true;
-    });
+    }, watchFolder);
   }
 
   // Lists the root and the open folders again, then the marks, then looks at the open file. A read asked while one runs happens right after it.
-  refresh(cx) {
+  // `quiet` (the poll and the watch): redraws only when something changed, because a redraw is the whole window. Any other read always does.
+  refresh(cx, { quiet = false } = {}) {
     const context = this.context;
     if (!context?.cwd || context.remote) return;
-    if (this.loading) { this.dirty = true; return; }
+    if (this.loading) { this.next = quiet ? this.next ?? "quiet" : "loud"; return; }
     this.loading = true;
     cx.spawn(async (cx2) => {
+      let changed = !quiet;
       // The marks are asked together with the first listing: both calls start at once.
       const statusRead = readStatus(context.cwd);
       try {
@@ -254,23 +241,30 @@ export default class Module extends View {
         }
         const { repo, marks, ignored } = await statusRead;
         if (!this.current(context)) return;
-        this.entries = entries;
-        this.marks = marks;
-        this.repo = repo;
-        this.ignored = new Set(ignored);
-        this.limited = limited;
-        this.error = null;
+        if (this.keepRead({ entries, marks, repo, ignored: new Set(ignored), limited, error: null })) changed = true;
         this.syncDoc(cx2);
       } catch (e) {
-        if (this.current(context)) this.error = String(e?.message ?? e);
+        if (this.current(context) && this.keepRead({ error: String(e?.message ?? e) })) changed = true;
       } finally {
         if (this.current(context)) {
+          // Herdr can draw at any time: a "Loading…" that was drawn during this read must go.
+          if (this.drewLoading) changed = true;
           this.loading = false;
-          if (this.dirty) { this.dirty = false; this.refresh(cx2); }
+          const { next } = this;
+          this.next = null;
+          if (next) this.refresh(cx2, { quiet: next === "quiet" });
         }
-        cx2.notify();
+        if (changed) cx2.notify();
       }
     });
+  }
+
+  // Takes what a read found. A part that is the same keeps its old object. -> whether something changed
+  keepRead(read) {
+    const same = { entries: sameEntries, marks: sameMarks, ignored: sameSet };
+    const changed = Object.keys(read).filter((key) => !(same[key] ?? Object.is)(this[key], read[key]));
+    for (const key of changed) this[key] = read[key];
+    return changed.length > 0;
   }
 
   // Reads the folders that are open in the tree and not listed yet.
@@ -345,7 +339,7 @@ export default class Module extends View {
   // the same as the one shown; `replaceEdits` replaces even edited text (Reload).
   loadDoc(path, cx, { line = null, editing = false, quiet = false, changed = false, replaceEdits = false } = {}) {
     const context = this.context, previous = this.doc;
-    const doc = { path, name: leafOf(path), loading: true, loaded: "", size: 0, edited: false, editing: false, conflict: null, state: null, model: null, error: null, guard: { ok: false }, themeKey: null, line, saving: false };
+    const doc = { path, name: leafOf(path), loading: true, loaded: "", gone: false, size: 0, edited: false, editing: false, conflict: null, state: null, model: null, error: null, guard: { ok: false }, themeKey: null, line, saving: false };
     if (!quiet) { this.closeDoc(); this.doc = doc; }
     cx.spawn(async (cx2) => {
       let read = null;
@@ -358,7 +352,8 @@ export default class Module extends View {
       if (quiet) {
         // An item that moved while it was read has another path by now: the old path says nothing about it.
         if (this.doc !== previous || previous.path !== path || (previous.edited && !replaceEdits)) return;
-        if (changed && read && read.text === previous.loaded) return;
+        // A file that is gone (text null) and an empty one both have "" as `loaded`.
+        if (changed && read && read.text === (previous.gone ? null : previous.loaded)) return;
       } else if (this.doc !== doc) {
         return;
       }
@@ -369,6 +364,7 @@ export default class Module extends View {
         doc.model = model;
         doc.size = read.size;
         doc.loaded = read.text ?? "";
+        doc.gone = read.text === null;
         doc.guard = editGuard({ kind: model.kind, size: read.size, remote: false, text: read.text });
         if (model.kind === "text") {
           const edit = editing && doc.guard.ok;
@@ -776,6 +772,7 @@ export default class Module extends View {
     const rows = drawRows(this, dark);
     const remote = Boolean(this.context.remote);
     const shows = filesState({ folder: cwd, remote, loading: this.loading, error: this.error, rowCount: this.entries.get("")?.length ?? 0 });
+    this.drewLoading = shows.kind === "loading";
     const header = filesHeader(t, { folder: folderName(cwd), full: fullProps() });
     const cards = [this.context.remote ? null : this.worktrees.render(t, place.focus, this.context.cwd ?? null), ...this.cards(t, dark)];
     if (shows.kind !== "ready" && shows.kind !== "empty") return card(t, dark, header, ...cards, stateView(t, shows, (_e, cx2) => { this.error = null; this.refresh(cx2); cx2.notify(); }));
@@ -844,7 +841,6 @@ export default class Module extends View {
   // `empty`: the folder has nothing in it; the stack still draws so New file stays reachable (R52).
   stack(t, dark, rows, empty = false) {
     const doc = this.doc;
-    const tree = treeArea(t, rows, treeHandlers(this), { empty, note: this.limited ? "File list limited to 500 entries per folder and 5000 in total" : null });
     const titles = { tree: treeTitle(), preview: doc?.name ?? "Preview" };
     const spec = SPEC.map((s) => ({ ...s, title: titles[s.id] }));
     // With no file open there is nothing to preview.
@@ -854,11 +850,17 @@ export default class Module extends View {
       onMax: () => this.writeSections(toggleMax(drawn(), id, SPEC)),
     });
     const buttons = doc ? [previewCaption(t, doc.edited), ...this.previewControls(t)] : [];
+    const state = foldEmpty(this.sections(), still);
+    const bodies = {
+      tree: () => treeArea(t, rows, treeHandlers(this), { empty, note: this.limited ? "File list limited to 500 entries per folder and 5000 in total" : null }),
+      preview: () => this.previewSection(t, dark),
+    };
     return sectionStack(t, {
       module: "files",
-      state: foldEmpty(this.sections(), still),
+      state,
       spec,
-      bodies: { tree, preview: this.previewSection(t, dark) },
+      // Only the sections that are drawn open are built.
+      bodies: openBodies(state, spec, bodies),
       headers: { tree: { ...on("tree"), buttons: treeButtons(t, { newReason: this.context.remote ? MAC_ONLY : null, onNew: (_e, cx) => this.startNaming(cx), onCollapse: (_e, cx) => this.collapse(cx) }) }, preview: { ...on("preview"), buttons } },
       onResize: (sizes) => this.writeSections(applyResize(drawn(), SPEC, sizes, still)),
     });

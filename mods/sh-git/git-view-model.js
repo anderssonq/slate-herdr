@@ -1,7 +1,8 @@
 // The pure model of the Git module: header words, the five pills, the history rows with their lanes, the detail card of a
 // commit, the diff rows inside it, the Send plan and the view state. No git runs here and nothing imports herdr or gpui-kit.
 // Colors are theme names (closed list in tokens.js), never a value: the view maps a name to theme()[name].
-import { shortHash, shownRefs, refsByCommit, pickPill, initialsOf } from "./git-model.js";
+import { shortHash, shownRefs, refsByCommit, pickPill, initialsOf, refsKey } from "./git-model.js";
+import { openBodies } from "./sections.js";
 import { layoutLanes } from "./git-lanes.js";
 import { disabledReason, LABELS } from "./git-actions.js";
 import { ago, unifiedRows } from "./diff.js";
@@ -135,10 +136,16 @@ export function stepCommit(commits, selected, step) {
 
 // body = { notice } | { hunks, more? } (git-read.js readCommitPatch) -> rows. A row carries its kind only: git-detail-view.js
 // owns the look (the diff colors of Changes, AC-B4-DIFF-1).
+// Kept per body: a render that draws the same body again does not pair its words again. Do not change the rows.
+const rowsBy = new WeakMap();
 export function diffRowsOf(body) {
   if (body.notice) return [{ type: "notice", text: body.notice }];
-  const rows = unifiedRows(body.hunks);
-  if (body.more > 0) rows.push({ type: "notice", text: `Showing the first ${MAX_LINES} of ${body.more} lines` });
+  let rows = rowsBy.get(body);
+  if (!rows) {
+    rows = unifiedRows(body.hunks);
+    if (body.more > 0) rows.push({ type: "notice", text: `Showing the first ${MAX_LINES} of ${body.more} lines` });
+    rowsBy.set(body, rows);
+  }
   return rows;
 }
 
@@ -221,3 +228,20 @@ export function openRequest(request, { handled, now }) {
   if (typeof request.review === "string") return { id, review: request.review };
   return isHash(request.commit) ? { id, commit: request.commit } : null;
 }
+
+// ---- what a poll keeps ----
+
+// What the module holds after a read of the repo of `old` (null: another repo). `still`: no ref, no tip of `git log --all` and no
+// commit of the page read changed, so the history is the same and the pages loaded with Load more stay. A read that says the same
+// in all keeps `old` itself: the history model hangs on it, and the module draws nothing again. A read that ends before the
+// pages of `old` do (a shallow history that got shorter) is not the same top.
+const sameTop = (old, read) => read.commits.every((c, i) => old.commits[i]?.hash === c.hash)
+  && ((old.commits.length > read.commits.length && read.hasMore) || (old.commits.length === read.commits.length && old.hasMore === read.hasMore));
+export function settle(old, read) {
+  const still = Boolean(old) && refsKey(old.snap) === refsKey(read.snap) && old.tips === read.tips && sameTop(old, read);
+  if (still && JSON.stringify(old.snap) === JSON.stringify(read.snap)) return { still, read: old };
+  return { still, read: still && old.commits.length > read.commits.length ? { ...read, commits: old.commits, hasMore: old.hasMore } : read };
+}
+
+// The props of sectionStack with only the views that are drawn open built (sections.js openBodies).
+export const openStack = (state, spec, views) => ({ state, spec, bodies: openBodies(state, spec, views) });
