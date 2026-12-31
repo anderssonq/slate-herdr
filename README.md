@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" width="960" alt="Slate Herdr in 31 seconds: the agents list, then Files, Search, Replace, Changes, Git, Vault, Subagents, Browser and Usage beside a Claude Code terminal, and a full width diff" />
+  <img src="docs/demo.gif" width="960" alt="Slate Herdr in 31 seconds: the agents list, then Files, Search, Replace, Changes, Git, Vault, Agents, Browser and Usage beside a Claude Code terminal, and a full width diff" />
 </p>
 
 <p align="center"><sub>31 seconds, invented data. <code>scripts/demo.sh</code> opens the same window on your Mac.</sub></p>
 
 Slate Herdr is a layout for the [Herdr](https://herdr.dev) app. Your spaces and agents are on the left and
 your terminals are in the middle. On the right, a narrow rail opens one tool at a time: **Files, Search,
-Changes, Git, Vault, Subagents** and **Browser**. The window itself is black and white: the color comes from your code, your diffs
+Changes, Git, Vault, Agents** and **Browser**. The window itself is black and white: the color comes from your code, your diffs
 and your icons.
 
 ![Slate Herdr: three spaces and five agents on the left, a Claude Code terminal in the middle, and the Changes module with a diff and the commit box on the right](preview.png)
@@ -58,7 +58,7 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
 | **Changes** | `⇧⌘G` | Read the diff, stage a file or one hunk, mark files as viewed, commit. |
 | **Git** | `⇧⌘H` | History with its graph, branches, tags, stashes, compare, pull requests. |
 | **Vault** | `⇧⌘O` | Read and edit an Obsidian vault, or any folder of Markdown, with a local graph. |
-| **Subagents** | rail | See what each Claude Code subagent does, step by step, and what it handed back. |
+| **Agents** | rail | Follow a Claude Code session turn by turn: what the main agent did, the subagents it launched and what each one handed back. |
 | **Browser** | rail | Open your local servers or any page in a real Chromium, in tabs. A web link asks where to open: here, in your browser, or copy it. |
 | **Usage** | `⇧⌘U` | See how much of your limits is gone, and if the week will last. |
 
@@ -74,16 +74,21 @@ black window, take this one. You can install both and switch with `⌃⇧L`.
   <tr>
     <td><img src="docs/git.png" alt="Git: the pull request of the branch, the history graph and the selected commit" /></td>
     <td><img src="docs/vault.png" alt="Vault: the notes, a project note with its links and the local graph" /></td>
-    <td><img src="docs/subagents.png" alt="Subagents: two working, two finished, and the result and steps of one of them" /></td>
+    <td><img src="docs/subagents.png" alt="Agents: two subagents working, two finished, and the result and steps of one of them" /></td>
   </tr>
   <tr>
-    <td align="center"><b>Git</b></td><td align="center"><b>Vault</b></td><td align="center"><b>Subagents</b></td>
+    <td align="center"><b>Git</b></td><td align="center"><b>Vault</b></td><td align="center"><b>Agents</b></td>
   </tr>
 </table>
 
+**Agents: the session, turn by turn.** A summary has the title, the state and the tokens, the main agent and its subagents apart. Below it,
+each message of yours opens a turn, with what the main agent did and a card for each subagent under the step that launched it. The list of
+subagents is one press away. The main agent and each subagent have a detail: Result, Steps and Prompt. It only reads, only Claude Code on
+this Mac. It shows the files changed in each turn (no jump to Changes yet) and a session map of which subagents ran at once.
+
 **Browser: the page, beside the agent that builds it.** A real Chromium in the side panel, with tabs, an address bar, back, forward
 and reload. While no page is open it lists the local servers that run now, so `localhost` is one press away. A `⌘`-click on a web link
-in a terminal, or a press on one in Vault or Subagents, asks where to open it: here, in your browser, or copy it. It needs
+in a terminal, or a press on one in Vault or Agents, asks where to open it: here, in your browser, or copy it. It needs
 [terminal-browser](https://github.com/zenbu-labs/terminal-browser): `brew install terminal-browser`.
 
 ![Browser: a Claude Code terminal in the middle, and on the right the local page it works on, with its tab and the address localhost:4321](docs/browser.png)
@@ -217,7 +222,7 @@ Mods can run programs, so here is what these do.
 - **Browser has a profile of its own** in `~/.local/share/slate-browser`: it does not read the logins, history or passwords of your
   browser. It starts when you open a page and ends when you close it or close Herdr. While it runs, programs on your Mac can drive its
   pages through a local DevTools port, so do not leave it open on pages where that matters.
-- **Subagents only reads** the session files in `~/.claude`. Their text stays in memory.
+- **Agents only reads** the session files in `~/.claude`. Their text stays in memory.
 - **Other files of your agents.** Usage also reads the session files of Codex, Kiro and Grok, and runs
   `opencode stats`.
 - **State** is in Herdr's own storage (`shared.json` and `data/`). The usage history, and the end times that the
@@ -231,7 +236,7 @@ Mods can run programs, so here is what these do.
 - **Not an IDE.** It is for reading, checking and small fixes. It has no language server and no debugger.
 - **Not an Obsidian replacement.** The graph is one step around the open note, and there are no plugins.
 - **Not for Linux or Windows yet.** It uses macOS programs such as `trash`, and I only test there.
-- **Subagents is for Claude Code only**, and it reads files with no public format: an update can break it.
+- **Agents is for Claude Code only**, and it reads files with no public format: an update can break it.
 - **The modules read this Mac only.** In a space on another machine the terminals work as always, and most modules
   say "Works on this Mac only".
 

@@ -33,7 +33,7 @@ test("AC-SUB-4 the words of the table are exact", async () => {
   const { WORDS } = await sub();
   assert.equal(WORDS.NO_AGENT, "This pane has no agent");
   assert.equal(WORDS.NO_SUBAGENTS, "No subagents in this session yet");
-  assert.equal(WORDS.MAC_ONLY, "Subagents reads this Mac only");
+  assert.equal(WORDS.MAC_ONLY, "Agents reads this Mac only");
   assert.equal(WORDS.NO_SESSION, "Can't find this agent's session");
   assert.equal(WORDS.BAD_FORMAT, "This version of Claude Code writes a format I can't read");
   assert.equal(WORDS.unsupported("Codex"), "Codex is not supported yet");
@@ -80,8 +80,8 @@ test("AC-SUB-4 targetKind: no target or no pane is NO_AGENT", async () => {
 
 test("AC-SUB-4 targetKind: a space on another machine is MAC_ONLY, after the check for a target", async () => {
   const { targetKind } = await sub();
-  assert.deepEqual(targetKind({ target: TARGET, pane: pane(), remote: true }), { kind: "words", words: "Subagents reads this Mac only" });
-  assert.deepEqual(targetKind({ target: TARGET, pane: CODEX(), remote: true }), { kind: "words", words: "Subagents reads this Mac only" });
+  assert.deepEqual(targetKind({ target: TARGET, pane: pane(), remote: true }), { kind: "words", words: "Agents reads this Mac only" });
+  assert.deepEqual(targetKind({ target: TARGET, pane: CODEX(), remote: true }), { kind: "words", words: "Agents reads this Mac only" });
   assert.deepEqual(targetKind({ target: null, pane: pane(), remote: true }), { kind: "words", words: "This pane has no agent" });
 });
 
@@ -115,7 +115,7 @@ test("AC-SUB-4 readSnapshot: words that need no read cost no host call", async (
     const d = deps(fx);
     d.terminal("t1", { pid: 4242 });
     assert.deepEqual(await readSnapshot({ target: TARGET, pane: CODEX(), remote: false }, d), { kind: "words", words: "Codex is not supported yet", key: null });
-    assert.deepEqual(await readSnapshot({ target: TARGET, pane: pane(), remote: true }, d), { kind: "words", words: "Subagents reads this Mac only", key: null });
+    assert.deepEqual(await readSnapshot({ target: TARGET, pane: pane(), remote: true }, d), { kind: "words", words: "Agents reads this Mac only", key: null });
     assert.deepEqual(await readSnapshot({ target: null, pane: null, remote: false }, d), { kind: "words", words: "This pane has no agent", key: null });
     assert.deepEqual(await readSnapshot({ target: TARGET, pane: SHELL(), remote: false }, d), { kind: "words", words: "This pane has no agent", key: null });
     assert.equal(d.total(), 0);
@@ -315,9 +315,9 @@ test("AC-SUB-4 live: Codex and OpenCode draw '<name> is not supported yet' and n
   }
 });
 
-test("AC-SUB-4 live: a space on another machine draws 'Subagents reads this Mac only' and reads nothing", async () => {
+test("AC-SUB-4 live: a space on another machine draws 'Agents reads this Mac only' and reads nothing", async () => {
   await scene({ remote: true }, async ({ m, w, d }) => {
-    assert.ok(await settle(m, w, (t) => t.includes("Subagents reads this Mac only")));
+    assert.ok(await settle(m, w, (t) => t.includes("Agents reads this Mac only")));
     assert.deepEqual(noLists(m), []);
     assert.equal(d.total(), 0);
   });

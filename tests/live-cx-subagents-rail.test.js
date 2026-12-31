@@ -3,7 +3,7 @@
 // The rail reads with the real /bin/sh list script on a fixture home; every handler runs through during() (the kit does it).
 //
 // CONTRACT these tests rely on (plan SUB.1 (c), (i), (n), (o), SUB.2):
-//   button         the element "rail-subagents" (label and tooltip "Subagents", icon mods/sh-rail/subagents.svg), last in the default order.
+//   button         the element "rail-subagents" (label and tooltip "Agents", icon mods/sh-rail/subagents.svg), last in the default order.
 //                  Its badge is a text child of that element: the number, "99+" above 99, nothing at 0. The count is the Working rows of the
 //                  focused pane's agent, less the quiet ones (R166).
 //   reads          the rail runs only the list script (no transcript read), every RAIL_MS (5000 ms) while the window is visible, not
@@ -106,8 +106,8 @@ test("AC-SUB-20: the rail draws a Subagents button last, with its label and tool
   const m = await rail(w);
   assert.deepEqual(order(w, m), SIX);
   const button = m.byId("rail-subagents");
-  assert.ok(button.calls.some(([n, [v]]) => n === "tooltip" && v === "Subagents"));
-  assert.ok(button.calls.some(([n, [v]]) => n === "accessibility_label" && v === "Subagents"));
+  assert.ok(button.calls.some(([n, [v]]) => n === "tooltip" && v === "Agents"));
+  assert.ok(button.calls.some(([n, [v]]) => n === "accessibility_label" && v === "Agents"));
   assert.ok(w.k.walk(button).some((n) => n.kind === "svg" && n.arg === "mods/sh-rail/subagents.svg"), "its icon is the rail's own subagents.svg");
 });
 

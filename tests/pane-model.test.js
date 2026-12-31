@@ -19,7 +19,7 @@ test("no chip at 0; one chip for each thing there is to see", () => {
 test("a narrow pane shows the numbers only; the tooltip keeps the words", () => {
   const chips = chipsOf({ subagents: 2, changes: 140, wide: false });
   assert.deepEqual(chips.map((c) => c.text), ["2", "99+"]);
-  assert.deepEqual(chips.map((c) => c.tip), ["2 subagents working. Show Subagents", "140 changed files. Show Changes"]);
+  assert.deepEqual(chips.map((c) => c.tip), ["2 subagents working. Show Agents", "140 changed files. Show Changes"]);
 });
 
 test("only a pane on screen, on this Mac, is read", () => {
