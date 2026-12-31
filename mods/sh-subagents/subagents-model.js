@@ -115,6 +115,12 @@ export function afterRead(before, after, size) {
   return { ...base, stuckAt: stuck && isTime(size) ? size : null };
 }
 
+// Read to the listed size, or the last read stopped at that size. A transcript that grew (or shrank) since, or whose last read failed, is
+// unread (R226).
+export const isRead = (detail, size) => detail != null && detail.failed !== true && (detail.offset === size || detail.stuckAt === size);
+// For the "+" only: one that works and was read once always has new bytes, and would make the "+" flicker.
+export const isCounted = (row, detail) => isRead(detail, row.size) || (row.state === "working" && detail?.failed !== true && detail?.offset > 0 && row.size > detail.offset);
+
 // ---- labels (R163, R167, R173) ----
 
 export function tokensOf(detail) {

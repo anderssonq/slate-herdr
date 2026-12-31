@@ -12,7 +12,14 @@ export const ICONS = {
   check: "mods/sh-subagents/check.svg",
   close: "mods/sh-subagents/close.svg",
   blocked: "mods/sh-subagents/blocked.svg",
+  idle: "mods/sh-subagents/idle.svg",
 };
+
+// The mark of a state, for every view of the module: the shape, turning (with the Animations option) for one that works.
+export function mark(shape, works, moves, size, ink) {
+  const el = works ? workingMark(ICONS.working, "mods/sh-subagents/turning.svg", moves) : svg(ICONS[shape]);
+  return el.size(size).flex_none().text_color(ink);
+}
 const ROW_H = 66;
 const INDENT = 14;
 const ICON = 14;
@@ -29,8 +36,7 @@ export function listRows(rows, details, now) {
 function row(t, v, moves) {
   const second = [v.from, v.meta].filter(Boolean).join(" · ");
   const meta = div().truncate().text_size(TYPE.caption).text_color(t.muted).child(second);
-  const shape = v.works ? workingMark(ICONS.working, "mods/sh-subagents/turning.svg", moves) : svg(ICONS[v.shape]);
-  const icon = shape.size(ICON).flex_none().text_color(v.shape === "working" ? t.foreground : t.muted);
+  const icon = mark(v.shape, v.works, moves, ICON, v.shape === "working" ? t.foreground : t.muted);
   const head = div().flex().items_center().gap(6)
     .child(icon)
     .child(div().flex_1().min_w(0).truncate().text_size(TYPE.ui).text_color(t.foreground).child(v.title))

@@ -219,8 +219,8 @@ let serial = 0;
 function subagent(id, meta, { ago, steps, usage, result }) {
   const lines = [];
   const at = (i) => new Date(now - ago + i * STEP_MS).toISOString();
-  steps.forEach(([tool, input, open], i) => {
-    const call = `toolu_demo_${++serial}`;
+  steps.forEach(([tool, input, open, id_], i) => {
+    const call = id_ ?? `toolu_demo_${++serial}`;
     lines.push({ type: "assistant", timestamp: at(i), message: { id: `msg_${call}`, role: "assistant", usage: { input_tokens: usage, cache_creation_input_tokens: usage * 3, cache_read_input_tokens: usage * 20, output_tokens: Math.round(usage / 2) }, content: [{ type: "tool_use", id: call, name: tool, input }] } });
     if (!open) lines.push({ type: "user", timestamp: at(i + 0.5), message: { role: "user", content: [{ type: "tool_result", tool_use_id: call, content: "ok" }] } });
   });
@@ -229,27 +229,104 @@ function subagent(id, meta, { ago, steps, usage, result }) {
   put(log, lines.map((l) => JSON.stringify(l)).join("\n"));
   json(info, meta);
   // macOS moves the birth time back with an older mtime: the first call sets when it started, the second when it last wrote.
-  const ended = new Date(result ? now - ago + steps.length * STEP_MS : now);
+  const ended = new Date(result || meta.stoppedByUser ? now - ago + steps.length * STEP_MS : now);
   for (const f of [log, info]) for (const time of [new Date(now - ago), ended]) utimesSync(f, time, time);
 }
-subagent("a1test", { agentType: "test-runner", description: "Run the rate limit tests", model: "sonnet", spawnDepth: 1 }, {
+// The `Agent` calls that started them: each meta names its call, so the timeline draws the card at that point.
+const LAUNCH = { a1test: "toolu_demo_agent_test", a2review: "toolu_demo_agent_review", a3plan: "toolu_demo_agent_plan", a4docs: "toolu_demo_agent_docs", a5routes: "toolu_demo_agent_routes", a6load: "toolu_demo_agent_load" };
+const ask = (type, description, prompt) => ({ subagent_type: type, description, prompt });
+const ASKS = {
+  a1test: ask("test-runner", "Run the rate limit tests", "Run test/rate-limit.test.ts, then the whole suite. Report each failure."),
+  a2review: ask("code-reviewer", "Review the rate limit middleware", "Review the diff of feat/rate-limit for bugs and security."),
+  a3plan: ask("architect", "Plan the rate limit for each API key", "Plan a limit of 100 requests a minute for each API key. Read the vault notes first."),
+  a4docs: ask("implementer", "Write docs/rate-limit.md", "Describe the limit, the status code and the Retry-After header."),
+  a5routes: ask("Explore", "Find every route handler", "List each route handler and say which ones have no limit."),
+  a6load: ask("test-runner", "Load test GET /orders", "Send 500 requests a minute to GET /orders and count the 429s."),
+};
+subagent("a1test", { agentType: "test-runner", description: "Run the rate limit tests", model: "sonnet", spawnDepth: 1, toolUseId: LAUNCH.a1test }, {
   ago: 4 * MIN, usage: 1900,
   steps: [["Read", { file_path: "test/rate-limit.test.ts" }], ["Bash", { command: "node --test test/rate-limit.test.ts" }], ["Bash", { command: "npm test" }, true]],
 });
-subagent("a2review", { agentType: "code-reviewer", description: "Review the rate limit middleware", model: "opus", spawnDepth: 1 }, {
-  ago: 3 * MIN, usage: 3400,
-  steps: [["Bash", { command: "git diff HEAD" }], ["Read", { file_path: "src/middleware/rate-limit.ts" }], ["Grep", { pattern: "rateLimit\\(" }], ["Read", { file_path: "src/routes/index.ts" }, true]],
+subagent("a2review", { agentType: "code-reviewer", description: "Review the rate limit middleware", model: "opus", spawnDepth: 1, toolUseId: LAUNCH.a2review }, {
+  ago: 4 * MIN - 5000, usage: 3400,
+  steps: [["Bash", { command: "git diff HEAD" }], ["Read", { file_path: "src/middleware/rate-limit.ts" }], ["Agent", ASKS.a5routes, false, LAUNCH.a5routes], ["Grep", { pattern: "rateLimit\\(" }], ["Read", { file_path: "src/routes/index.ts" }, true]],
 });
-subagent("a3plan", { agentType: "architect", description: "Plan the rate limit for each API key", model: "opus", spawnDepth: 1, finished: true }, {
+subagent("a3plan", { agentType: "architect", description: "Plan the rate limit for each API key", model: "opus", spawnDepth: 1, finished: true, toolUseId: LAUNCH.a3plan }, {
   ago: 16 * MIN, usage: 4200,
   steps: [["Read", { file_path: "Projects/Acme API.md" }], ["Read", { file_path: "Knowledge/Rate limiting.md" }], ["Grep", { pattern: "x-api-key" }], ["Read", { file_path: "src/routes/index.ts" }]],
   result: "Plan ready.\n\n1. A token bucket for each API key, in memory.\n2. 100 requests a minute, then 429 with Retry-After.\n3. The flag in src/config.ts turns it on.\n\nRisk: the buckets reset when the server restarts.",
 });
-subagent("a4docs", { agentType: "implementer", description: "Write docs/rate-limit.md", model: "haiku", spawnDepth: 1, finished: true }, {
+subagent("a4docs", { agentType: "implementer", description: "Write docs/rate-limit.md", model: "haiku", spawnDepth: 1, finished: true, toolUseId: LAUNCH.a4docs }, {
   ago: 9 * MIN, usage: 900,
-  steps: [["Read", { file_path: "docs/indexes.md" }], ["Write", { file_path: "docs/rate-limit.md" }]],
+  steps: [["Read", { file_path: "docs/indexes.md" }], ["Write", { file_path: join(api.root, "docs/rate-limit.md") }]],
   result: "Wrote docs/rate-limit.md: the limit, the status code and the header.",
 });
+
+// Stopped by the person before it ended.
+subagent("a6load", { agentType: "test-runner", description: "Load test GET /orders", model: "sonnet", spawnDepth: 1, stoppedByUser: true, toolUseId: LAUNCH.a6load }, {
+  ago: 500_000, usage: 800,
+  steps: [["Read", { file_path: "src/routes/index.ts" }], ["Bash", { command: "node scripts/load.js --rate 500" }, true]],
+});
+
+// Started by the reviewer: it shows inside the card of a2review.
+subagent("a5routes", { agentType: "Explore", description: "Find every route handler", model: "haiku", spawnDepth: 2, parentAgentId: "a2review", finished: true, toolUseId: LAUNCH.a5routes }, {
+  ago: 4 * MIN - 105_000, usage: 700,
+  steps: [["Grep", { pattern: "handler:" }]],
+  result: "Three routes. GET /health has no limit, on purpose.",
+});
+
+// ---- the main transcript of that session: what the timeline of Agents draws ----
+
+const main = [];
+const stampAgo = (seconds) => new Date(now - seconds * 1000).toISOString();
+const add = (seconds, line) => main.push([seconds, { timestamp: stampAgo(seconds), ...line }]);
+const turn = (seconds, text) => add(seconds, { type: "user", origin: { kind: "human" }, isMeta: false, message: { role: "user", content: text } });
+function answer(seconds, block) {
+  add(seconds, { type: "assistant", message: { id: `msg_main_${++serial}`, role: "assistant", model: "claude-opus-5", usage: { input_tokens: 900, cache_creation_input_tokens: 2600, cache_read_input_tokens: 18_000, output_tokens: 380 }, content: [block] } });
+}
+// `took`: seconds until the result; null while it still runs.
+function call(seconds, name, input, { took = 2, failed = false, id = `toolu_demo_${++serial}` } = {}) {
+  answer(seconds, { type: "tool_use", id, name, input });
+  if (took !== null) add(seconds - took, { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: failed ? "failed" : "ok", ...(failed ? { is_error: true } : {}) }] } });
+}
+const launch = (seconds, agent, took) => call(seconds, "Agent", ASKS[agent], { id: LAUNCH[agent], took });
+const inApi = (path) => join(api.root, path), inVault = (path) => join(vault, path);
+
+turn(1080, "Add a rate limit for each API key. Use the vault notes.");
+call(1070, "Read", { file_path: inVault("Projects/Acme API.md") });
+call(1060, "Read", { file_path: inVault("Knowledge/Rate limiting.md") });
+call(1050, "Glob", { pattern: "src/**/*.ts" });
+launch(960, "a3plan", 200);
+answer(740, { type: "text", text: "The plan is ready: a token bucket for each key, behind a flag." });
+
+turn(660, "Good plan. Build it behind a flag and document it.");
+call(650, "Read", { file_path: inApi("src/routes/index.ts") });
+call(640, "Read", { file_path: inApi("src/config.ts") });
+call(630, "Grep", { pattern: "rateLimit" });
+call(600, "Write", { file_path: inApi("src/middleware/rate-limit.ts") });
+call(580, "Edit", { file_path: inApi("src/routes/index.ts") });
+call(570, "Edit", { file_path: inApi("src/config.ts") });
+launch(540, "a4docs", 100);
+launch(500, "a6load", 70);
+call(420, "Bash", { command: "node --test test/rate-limit.test.ts" }, { took: 8, failed: true });
+call(405, "Edit", { file_path: inApi("test/rate-limit.test.ts") });
+call(390, "Bash", { command: "node --test test/rate-limit.test.ts" }, { took: 8 });
+answer(370, { type: "text", text: "Built and documented. The flag is in src/config.ts." });
+
+turn(300, "Run the tests and review the change before I open the pull request.");
+call(290, "Bash", { command: "git status --short" });
+launch(240, "a1test", null);
+launch(235, "a2review", null);
+
+turn(90, "While they work, check which status code clients expect and note it in the project log.");
+call(80, "WebSearch", { query: "HTTP 429 Retry-After header" }, { took: 4 });
+call(70, "Read", { file_path: inVault("Projects/Acme API.md") });
+call(60, "Edit", { file_path: inVault("Projects/Acme API.md") });
+call(20, "Bash", { command: "git diff --stat" }, { took: null });
+
+// The title has no timestamp, as in a real file. The other lines go in the order of their times.
+const title = { type: "ai-title", aiTitle: "Rate limit for each API key", sessionId: session };
+put(`${dirname(subs)}.jsonl`, [title, ...main.sort((a, b) => b[0] - a[0]).map(([, line]) => line)].map((l) => JSON.stringify(l)).join("\n"));
 
 // ---- stand-in programs: the names Herdr looks for, and a `gh` that answers with one invented pull request ----
 

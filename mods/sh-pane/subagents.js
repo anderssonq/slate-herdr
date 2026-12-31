@@ -12,7 +12,7 @@ export const WORDS = {
   NO_AGENT: "This pane has no agent",
   NO_SUBAGENTS: "No subagents in this session yet",
   unsupported: (name) => `${name} is not supported yet`,
-  MAC_ONLY: "Subagents reads this Mac only",
+  MAC_ONLY: "Agents reads this Mac only",
   NO_SESSION: "Can't find this agent's session",
   BAD_FORMAT: "This version of Claude Code writes a format I can't read",
   LOADING: "Loading…",
@@ -35,12 +35,40 @@ export const WORDS = {
   onlyFailed: (n) => `Only failed · ${n}`,
   NO_STEPS_YET: "No steps yet",
   NO_STEPS: "This subagent took no step",
+  NO_STEPS_MAIN: "The main agent took no step",
   TOKENS_TIP: "Input, cache writes and output. Cache reads (<n>) are not counted.",
   tokensTip: (n) => `Input, cache writes and output. Cache reads (${n}) are not counted.`,
   COPIED: "Result copied",
+  // the timeline and the summary (plan AG.2)
+  SESSION_START: "Session start",
+  turn: (n, ago) => `TURN ${n} · ${ago}`,
+  IMAGE: "Image",
+  READING: "Reading the session…",
+  CANT_READ_MAIN: "Can't read this session's transcript",
+  NOTHING_YET: "Nothing in this session yet",
+  TIMELINE: "Timeline",
+  subagents: (n) => `Subagents · ${n}`,
+  working: (n) => `${n} ${n === 1 ? "subagent" : "subagents"} working`,
+  more: (n) => `Show ${n} more ${n === 1 ? "subagent" : "subagents"}`,
+  readOf: (n, m) => `${n} of ${m} subagents read`,
+  // the detail (plan AG.2)
+  PROMPT: "Prompt",
+  prompts: (n) => `Prompts · ${n}`,
+  NO_PROMPT: "The prompt of this subagent was not found",
+  NO_RESULT_MAIN: "No result: the agent left no text",
+  BACK_TIMELINE: "Back to the timeline",
 };
 
 export const STATE_WORDS = { working: "Working", finished: "Finished", stopped: "Stopped", interrupted: "Interrupted" };
+
+// ---- the main agent (R189, R203) ----
+
+// "@" is refused by the id rule of a subagent, so the two ids cannot meet.
+export const MAIN_ID = "@main";
+export const MAIN_WORDS = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle" };
+
+// The state of the main agent from Herdr's pane status. Any other value has no state.
+export const mainState = (status) => (typeof status === "string" && Object.hasOwn(MAIN_WORDS, status) ? status : null);
 
 // ---- rhythm and limits ----
 
@@ -162,6 +190,8 @@ export function rowsOf(items, session, now) {
       activityMs,
       size: isTime(it?.size) ? it.size : null,
       known: meta !== null,
+      // The id of the step that launched it, to place it in the timeline.
+      toolUseId: typeof meta?.toolUseId === "string" ? meta.toolUseId : null,
     };
   });
 }
@@ -173,7 +203,7 @@ export const badgeText = (n) => (!(n > 0) ? null : n > BADGE_MAX ? `${BADGE_MAX}
 
 // ---- the one reader ----
 
-// -> { kind: "words", words, key: null } | { kind: "ok", key, provider, session, dir, rows } | { kind: "failed" }
+// -> { kind: "words", words, key: null } | { kind: "ok", key, provider, session, dir, rows, main } | { kind: "failed" }
 export async function readSnapshot(input, deps) {
   try {
     const k = targetKind(input);
@@ -184,7 +214,7 @@ export async function readSnapshot(input, deps) {
     if (!listed?.ok) return { kind: "failed" };
     const rows = rowsOf(listed.items, found.session, Date.now());
     if (rows.length > 0 && !rows.some((r) => r.known)) return { kind: "words", words: WORDS.BAD_FORMAT, key: null };
-    return { kind: "ok", key: `${input.target.terminal}|${found.session.sessionId}`, provider: k.provider, session: found.session, dir: listed.dir ?? null, rows };
+    return { kind: "ok", key: `${input.target.terminal}|${found.session.sessionId}`, provider: k.provider, session: found.session, dir: listed.dir ?? null, rows, main: listed.main ?? null };
   } catch { return { kind: "failed" }; }
 }
 

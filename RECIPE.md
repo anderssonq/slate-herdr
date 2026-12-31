@@ -2,7 +2,7 @@
 
 A black and white window for a person who runs coding agents all day. Spaces and agents are on the left, the
 terminals are in the middle, and a 40 px rail on the right opens one tool at a time beside them: Files, Search,
-Changes, Git, Vault, Subagents or Browser. The sidebars and the tab row are dark glass over the blurred desktop. The
+Changes, Git, Vault, Agents or Browser. The sidebars and the tab row are dark glass over the blurred desktop. The
 terminal and the open module are solid cards, 8 px from the edges. Nearly everything is a warm off-white on
 almost black. The color comes from the content: code, diffs, file and program icons, and a small square for each
 space.
@@ -67,10 +67,16 @@ are pills, 24 or 28 px high.
    - **Git**: the branch, which opens a list; Fetch, Pull, Push, Branch and Stash; the open pull request of the
      branch; History with its lanes, initials and branch chips; the selected commit; Refs, folded.
    - **Vault**: the notes tree, the note as a page, and a local graph that the Views button shows.
-   - **Subagents**: Working and Finished. A row has the task, the type, the model, the tokens and the last step.
-     A press on a row shows its detail in place of the lists (at full width, beside them): a Result tab and a Steps tab.
+   - **Agents**: a summary (title, state, model, time, and the tokens of the main agent and of the subagents apart),
+     then a timeline by turns: each message of the person opens a turn, with one summary line for the steps of the
+     main agent (a press shows them), the files changed in that turn, and a card (with no bar) for each subagent under
+     the step that launched it. Above the list, a horizontal session map (time left to right, at most 4 lanes) shows
+     which subagents ran at the same time and for how long; a press on a branch opens that subagent, one on a turn
+     number scrolls to the turn. "Subagents · n" swaps the timeline for the Working and Finished lists. A press shows
+     the detail of the main agent or of a subagent in place of the view (at full width, beside it): Result, Steps and
+     Prompt tabs.
 4. **Rail** (glass). Six round 32 px buttons with 18 px line icons, 4 px apart. The open module has a `raised`
-   circle. Changes and Subagents have a 15 px badge with a count. The button at the bottom hides the panel.
+   circle. Changes and Agents have a 15 px badge with a count. The button at the bottom hides the panel.
 
 **Usage** is a dialog of 880 x 620: a sentence of forecast for each agent, then a card for each one. A limit is
 a big percent over a ruler. The solid part is used, the striped part is the forecast, and a tick marks an even
@@ -183,12 +189,12 @@ the rows, and the first copy does the work. The folded sections, the rail order 
 `window.minimize`, `window.maximize`; `mod.open`, `app.settings`.
 
 **Programs:** `git`; `rg` (else `git grep`); `gh` for pull requests; `/usr/bin/trash`, `find`, `stat`, `awk`,
-`sips`, `open` and `osascript` for files, pictures and the clipboard; `/usr/bin/jq` and `pgrep` for subagents;
+`sips`, `open` and `osascript` for files, pictures and the clipboard; `/usr/bin/jq` and `pgrep` for Agents;
 `/usr/bin/security`, `plutil` and `curl` for the limits of Claude Code; `opencode stats`.
 
-**What it reads for agents.** Subagents: `hc get <terminal> --json` gives the process, then
+**What it reads for agents.** Agents: `hc get <terminal> --json` gives the process, then
 `~/.claude/sessions/<pid>.json` gives the session, and its `subagents/` folder under `~/.claude/projects` has one
-meta file and one transcript for each. Usage: the last `token_count` line of `~/.codex/sessions`; for Claude Code
+meta file and one transcript for each; the transcript of the main agent is the `<session>.jsonl` beside it. Usage: the last `token_count` line of `~/.codex/sessions`; for Claude Code
 one `GET https://api.anthropic.com/api/oauth/usage` with the login of the Keychain, when you point at Usage or
 open it.
 
@@ -201,7 +207,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
   `terminal_opacity: 0`. A theme color name cannot carry alpha, so the glass is a hex in the layout, and the rail
   has to rewrite it when the appearance changes. Do it with a compare-and-swap, only when it differs.
 - **Read only what is on screen.** A module reads while it is the active child and the panel shows. Changes, Git,
-  Subagents, the rail and the pane header also wait for `window()?.visible`: in a covered window they read nothing, so "Loading…"
+  Agents, the rail and the pane header also wait for `window()?.visible`: in a covered window they read nothing, so "Loading…"
   behind another app is normal.
 - **`localStorage` belongs to one mod.** Vault keeps its folder there, so it also writes it to
   `shared("slate-herdr.vault")`, when it is chosen and at each start. Search reads `shared("herdsidian.vault")` first,
@@ -223,7 +229,7 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 - **`image()` draws only below the app home.** Changes copies pictures to the temporary folder and reaches them
   through one link, `slate-herdr-images`, in the app home.
 - **Limits.** Text files over 1 MiB are not edited. Replace takes 5,000 matches. Git asks GitHub once a minute at
-  most, or every 20 seconds while a check runs. Subagents is for Claude Code only.
+  most, or every 20 seconds while a check runs. Agents is for Claude Code only.
 - **It assumes** macOS 15 or later (`/usr/bin/trash`), `/usr/bin/jq`, and the shipped `sheet-*` mods. The modules of the panel read this Mac, not other machines.
   Vault asks for a folder the first time, or uses the one Herdsidian has.
 
@@ -242,5 +248,5 @@ Icon Theme. `layouts/slate-herdr.svg` is the picture in Settings → Look.
 - With Replace on, nothing is written before "Replace N matches", and Undo gives the same bytes back.
 - Git draws the lanes of a merge. Push shows a card, and no command has a force flag.
 - A wikilink in Vault opens the other note, and Graph shows the notes around it.
-- In a Claude Code pane with two subagents at work, the badge shows 2 and Subagents lists both with their steps.
+- In a Claude Code pane with two subagents at work, the badge shows 2 and Agents shows both, in the timeline and under "Subagents · 2", with their steps.
 - The light appearance changes every surface, the glass too.

@@ -96,7 +96,7 @@ const hundred = (n, label = "result line") => Array.from({ length: n }, (_, i) =
 const WORDS = {
   noAgent: "This pane has no agent",
   none: "No subagents in this session yet",
-  mac: "Subagents reads this Mac only",
+  mac: "Agents reads this Mac only",
   noSession: "Can't find this agent's session",
   badFormat: "This version of Claude Code writes a format I can't read",
 };
@@ -145,7 +145,7 @@ test("AC-SUB-4: Codex says it is not supported yet and nothing is read", async (
   assert.equal(hostCalls(me.d), 0);
 });
 
-test("AC-SUB-4: a space on another machine says Subagents reads this Mac only and reads nothing", async (t) => {
+test("AC-SUB-4: a space on another machine says Agents reads this Mac only and reads nothing", async (t) => {
   const me = world();
   me.agent("T1");
   me.sub("T1", "a1");
@@ -204,7 +204,7 @@ test("the list: Working open with its rows, Finished collapsed, header with the 
   assert.ok(has(m, "Working · 2"), "the Working title counts its rows");
   assert.ok(has(m, "Finished · 1"), "the Finished title counts its rows");
   assert.equal(m.list("sub-finished"), null, "Finished starts collapsed");
-  assert.ok(has(m, "Subagents"), "the header names the module");
+  assert.ok(has(m, "Agents"), "the header names the module");
   assert.ok(hasLike(m, /2\.1\.999/), "the Claude Code version is in the header");
   assert.ok(hasLike(m, /\bapp\b/), "the folder name is in the header");
   const first = rowText(m, "sub-working", keyShowing(m, "sub-working", "Run the compare tests"));

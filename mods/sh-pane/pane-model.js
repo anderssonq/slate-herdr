@@ -23,7 +23,7 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // The buttons at the right, each one only while there is something to see. `wide` = there is room for the words.
 export function chipsOf({ subagents, changes, wide }) {
   return [
-    { module: "subagents", n: subagents, words: count(subagents, "subagent", "subagents"), tip: `${count(subagents, "subagent", "subagents")} working. Show Subagents` },
+    { module: "subagents", n: subagents, words: count(subagents, "subagent", "subagents"), tip: `${count(subagents, "subagent", "subagents")} working. Show Agents` },
     { module: "changes", n: changes, words: count(changes, "change", "changes"), tip: `${count(changes, "changed file", "changed files")}. Show Changes` },
   ].filter((c) => c.n > 0).map(({ module, n, words, tip }) => ({ module, text: wide ? words : badgeText(n), tip }));
 }

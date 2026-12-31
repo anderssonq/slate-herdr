@@ -16,7 +16,7 @@ Herdr app home: `~/.config/herdr-app` (the installed copy). In this file "instal
 | `mods/sh-rail`, `mods/sh-tabs`, `mods/sh-side`, `mods/sh-pane` | `mods/` |
 | `mods/sh-files`, `mods/sh-search`, `mods/sh-changes`, `mods/sh-git`, `mods/sh-vault` | `mods/` |
 | `mods/sh-replace` (the Replace dialog, section 19) | `mods/` |
-| `mods/sh-subagents` (the Subagents module, section 21) | `mods/` |
+| `mods/sh-subagents` (the Agents module, section 21) | `mods/` |
 | `mods/sh-browser` (the Browser module, section 25) | `mods/` |
 | `mods/sh-usage` (the footer and the Usage dialog) | `mods/` |
 | `mods/sh-palette` (the palette of "Search or run", section 22) | `mods/` |
@@ -350,12 +350,20 @@ Limits:
 - A temporary copy whose check fails stays in the temp folder until macOS cleans it.
 - Install: copy the whole `mods/sh-changes` folder (it now carries `menu.js` and `menu-view.js` from `lib/`). `keys.json`, the layout and the themes do not change.
 
-## 21. Subagents (R161 to R178)
+## 21. Agents (R161 to R178, R187 to R273)
 
 What it shows:
 
-- A sixth module, Subagents, follows the focused pane. For a Claude Code pane it lists the subagents of that agent's session: "Working · N" (open) and "Finished · N" (collapsed; Finished, Stopped and Interrupted, each with its word). A row shows the shape, the description, the time, `type · model · tokens` and the last step. A subagent launched by another one is drawn under it, or says "from <type>".
-- A press on a row shows the detail of that subagent (`subagents-detail-view.js`). In the narrow panel it takes the place of the lists, with a button back to them; at full width it is at their right, and the lists stay. It has two tabs: Result (whole, Markdown, at full height) and Steps (newest first). A Working one opens on Steps, any other on Result. Copy result and Open transcript are in both.
+- A sixth module, Agents (its id and folder stay `sh-subagents`), follows the focused pane. For a Claude Code pane it shows that agent's session.
+- The summary has the session title (else the first message, else the folder), the state of the main agent, its model, the time, the Working subagents and the tokens: "Main 412k · Subagents 372k · 784k tokens". A "+" means that some subagents are not read yet. A press on the title or state opens the main agent.
+- "Timeline": each message of the person opens a turn. The activity of the main agent is grouped in one line for each run of the same kind of step, and each subagent is a card under the step that launched it, a nested one inside its parent. A press opens its detail. "Only failed · n" keeps what has a failed step.
+- A turn with 2 or more activity lines shows one summary line in their place (`14 steps · 3 subagents · 1 failed`). A press shows the steps. A second press hides them. While the main agent works, its current line stays in view. "Only failed" shows each failed step, with no summary line.
+- Files of a turn: a line "5 files changed" opens the list (20 rows, then "and n more files"). A file comes from the `path` of an `Edit`, `Write` or `NotebookEdit` step that ended and did not fail. The main agent and the subagents of the turn count. A "+" means that some subagents are not read yet. A file row has no press yet.
+- Privacy of that list: a path is shown only from the tool input (`p`) of a step of this session. Never from tool output, the text of a `Bash` step, a prompt or the disk. A path goes to no notice, log, file or program argument. A path outside the session folder shows as `…/<last two parts>`, never with the home folder.
+- A card has no bar: it shows the time as text.
+- The session map is one horizontal graph above the timeline list, when the session has a subagent. Time goes from left to right, so the length of a branch is its duration (with a minimum width). Each turn also has a minimum width; only the newest 18 turns are drawn, after a "+n" mark that is always drawn. A turn number that would overlap another is not drawn. Lane 0 is the main agent. A nested subagent is below its parent. A Finished branch returns to its parent if the parent's line still lasts there, else to the main line. A Stopped or Interrupted one is dashed and cut, a Working one stays open. There are 4 subagent lanes at most: one that needs a fifth is a stub on lane 4. A single stub keeps its press. Stubs that start less than 8 px apart share one box with no press and the tooltip `<n> more subagents started here`. A press on a branch opens that subagent. A press on a turn number scrolls the list to that turn and unfolds nothing. Below it: the session time, the subagents and how many ran at once.
+- "Subagents · n" lists the subagents: "Working · N" (open) and "Finished · N" (collapsed; Finished, Stopped and Interrupted, each with its word). A row shows the shape, the description, the time, `type · model · tokens` and the last step. A subagent launched by another one is drawn under it, or says "from <type>".
+- The detail is for the main agent and for each subagent (`subagents-detail-view.js`). In the narrow panel it takes the place of the summary and the view, with a button back; at full width it is at their right. It has three tabs: Result (whole, Markdown, at full height), Steps (newest first) and Prompt ("Prompts · n" for the main agent). A Working one opens on Steps, as a main agent that needs you does; any other on Result. Copy result and Open transcript are there too.
 - A step says how long it took (its age is in the tooltip), cuts at the width, and drops the folder of the session from its paths; a press on it shows its text below, 640 characters at most. "Only failed" shows when a step failed. A press on a row or a step writes no section record.
 - The result can come from a web page: raw HTML shows as text, only http and https links open, and an image never loads (`markdownText` puts a word joiner between `!` and `[`). So code with `![` that you select and copy from the box holds that unseen character; Copy result copies the original text. A line keeps its own line through two spaces at its end, outside fenced code only; a code block that holds an indented fence of its own can end early for this rule, and then some line breaks differ.
 - The rail button shows how many subagents of the focused pane are Working (no badge at 0, "99+" above 99). When one of them finishes, a notice says "<type> finished"; a press on it shows the module. Notices are for the focused pane only.
@@ -365,14 +373,19 @@ How it reads:
 
 - One `/bin/sh` script also reads the end records of the SubagentStop hook (below), from `~/.local/state/slate-herdr/subagents/`.
 - Pane to session by process id only: `hc get --json` gives the foreground pid, then `~/.claude/sessions/<pid>.json`. When Claude runs under a wrapper (`sh -c …`), the children of that pid are tried (`/usr/bin/pgrep -P`, two levels). The folder is never used to choose a session.
-- One `/bin/sh` script lists `~/.claude/projects/<folder>/<session>/subagents/` (one `stat` for all files); a second reads one transcript in windows of 4 MiB through `/usr/bin/jq`, from the last byte it read. The rail only lists; the module reads the selected subagent, the Working ones and, while Finished is open, the Finished ones; at most 5 transcripts not read before (or tried again after a stuck read whose size changed) are started per cycle, in that order.
-- The module reads every 2 s while something works or before its first answer, else every 5 s, and nothing while it is hidden. The rail reads every 5 s, and nothing while the window is hidden or the layout has no Subagents module.
+- One `/bin/sh` script lists `~/.claude/projects/<folder>/<session>/subagents/` (one `stat` for all files); a second reads one transcript in windows of 4 MiB through `/usr/bin/jq`, from the last byte it read. The rail only lists; the module reads the selected subagent, the Working ones, the Finished ones while Finished is open, and each other one for the totals, again when its transcript grows. At most 5 transcripts not read before (or tried again after a stuck read whose size changed) are started per cycle, and the reads for the totals share that limit. One failed read of those is tried again per cycle.
+- The main transcript (`<session>.jsonl`) is read only by the module, and only while it is shown: from the start once, in the same 4 MiB windows, 3 in a cycle (the next cycle starts at once while it is behind), then only its new bytes. The largest one seen, 48.5 MiB, reads whole in about 2 s. The rail and the pane header never read it.
+- The module reads every 2 s while something works or before its first answer, else every 5 s, and nothing while it is hidden (the main transcript keeps these rhythms; see section 27). The rail reads every 5 s, and nothing while the window is hidden or the layout has no Agents module.
 - Herdr can leave a host call with no answer for ever. `oneReader` (`lib/subagents.js`) gives it up after 5 s (an `exec`: its timeout and 5 s more; each lost call doubles the 5 s, up to 20 s) and the next read starts; a transcript whose read was lost is tried again after the others. The module, the rail and the pane header use it, and they share one read per terminal: the snapshot is kept for 4 s (`SNAP_MS`), a read in flight is shared, and a failed read is not kept. The module and the rail always ask for a new read or join the one in flight, so their numbers never come from an older answer; the pane headers use what those two just read. With nothing drawn yet the module says "Herdr does not answer. Trying again…". When the loop of the module had no turn for 15 s, the next draw starts it again.
-- Read only. Transcript text stays in memory: it never goes to `shared.json`, a file, a log or a notice (a notice carries the type and the description). The only shared record is the sections of the module (ids and numbers).
+- Read only. Transcript text stays in memory: it never goes to `shared.json`, a file, a log or a notice (a notice carries the type and the description). The only shared record is the sections of the module (ids and numbers). The same is true for the main transcript, its title and your messages; the view and the folds are memory only. Messages from other agents, task notifications, reminders, tool output and compact summaries are never drawn.
 
 Limits:
 
-- This Mac only; Claude Code only (Codex and OpenCode say "not supported yet"). It needs `/usr/bin/jq` for the steps.
+- This Mac only; Claude Code only (Codex and OpenCode say "not supported yet"). It needs `/usr/bin/jq` for the steps. Read only.
+- Not there yet: a press on a file row to open it in Changes.
+- The prompt of a subagent comes from the `Agent` call of its parent, not from its own transcript. With no matching call the tab says "The prompt of this subagent was not found".
+- The tooltip of a turn holds the first 2000 characters of the message; the whole text is in "Prompts · n".
+- An open turn draws 20 subagent cards at most (every Working one, then the newest); "Show n more subagents" draws the rest. All turns but the newest 3 start folded, except one with a Working subagent.
 - These are Claude Code's own files, with no public contract: a new version can change them. Then the module says "This version of Claude Code writes a format I can't read" and the version shows in the header.
 - A Finished subagent whose transcript file is missing or empty says "Loading…" in its result box (rare: Claude Code writes the transcript at once; R179).
 - A subagent that its parent stops (`TaskStop`) gets no `finished`, no `stoppedByUser` and no SubagentStop record. Its only trace is the last message of its transcript, `[Request interrupted by user]` or `[… for tool use]`. The list script looks for it in the last 256 KiB of each open transcript (100 at most, in the order of the file names, old ones of a resumed session included) and prints a `C` line; a Working row with it is Stopped. If Claude Code changes that text, such a subagent stays as Working again.
@@ -381,7 +394,7 @@ Limits:
 - A transcript that cannot be read says "Can't read this transcript" in its detail. One that stops on a line that is not JSON is not read again until it grows; a Finished row with no result then says "Can't read this transcript" in its result box (a Working row shows no note: it usually waits on a half-written line).
 - Solo runs cannot see `~/.claude` (a solo home has its own `HOME`): use an invented fixture and a stand-in that reports `app=claude-code` with OSC 7501.
 
-Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the layout `layouts/slate-herdr.json` (the new child `subagents` in `side-body`). `keys.json` and the themes do not change.
+Install: copy the whole `mods/sh-subagents`, `mods/sh-rail` and `mods/sh-pane` folders (each carries a copy of the lib files) and the layout `layouts/slate-herdr.json` (the new child `subagents` in `side-body`). `keys.json` and the themes do not change.
 
 ### The SubagentStop hook (delivery 1b, R180 to R184)
 
@@ -432,7 +445,7 @@ Install: copy the whole `mods/sh-subagents` and `mods/sh-rail` folders and the l
 - Two ways to talk to the browser: its control socket (`browser.sh ctl`: tabs and state) and Chromium's DevTools on 127.0.0.1 (`browser-cdp.js`: go, back, reload, and the news that make the bar read again). While a page is open, that DevTools port lets any program of this Mac drive the pages, as in every terminal-browser.
 - After 3 s with nobody looking (another module, a covered window), a blank tab (`about:blank#slate-rest-<key>`) goes in front: the page behind it stops drawing and uses no CPU. Freezing the page by DevTools saved nothing.
 - A page that does not load is an empty white page in Chromium. The bar says why in a line of its own.
-- Web links: `link.js` takes a Cmd-click in a terminal, and `lib/browser-link.js` the links of Vault and Subagents. With no `browser` in the layout they open outside, as before.
+- Web links: `link.js` takes a Cmd-click in a terminal, and `lib/browser-link.js` the links of Vault and Agents. With no `browser` in the layout they open outside, as before.
 - With a false `HOME`, Chromium waits for ever for the keychain, so `scripts/demo.sh` gives the real one to its copy of `browser.sh`, with a profile in the demo folder. The demo serves an invented page on `http://localhost:4321/` (`scripts/demo/site.js`). Do not put the start page in a picture: its list shows the real servers of your Mac.
 
 ## 26. The right-click menu of a terminal
