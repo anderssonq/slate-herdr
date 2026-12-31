@@ -2,6 +2,26 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.11.0
+
+After an update, copy these mods: `sh-subagents`, `sh-rail` and `sh-pane`. The layout, the keys and the themes do not change.
+
+### Added
+- The Subagents module is now Agents. It shows the main agent of the focused Claude Code session too: its state, model, time and
+  tokens, and what it did in each turn.
+- Timeline view: one block per message you sent, with a folded line of steps, the files changed in that turn and a card for each
+  subagent it launched. A nested subagent sits under its parent.
+- A map of the session above the list: one line for the main agent and one branch for each subagent, from left to right by time. The
+  length of a branch is how long the subagent took. Press a branch to open that subagent; press a turn number to go to that turn.
+- The detail has a Prompt tab with the instruction a subagent received, and the main agent has Result and Steps too.
+
+### Changed
+- The text of a subagent that kept writing after it finished is read to the end.
+- Blocks that the harness adds to a message are not shown as your text.
+
+### Known limits
+- A file in the list of files changed does not open Changes yet.
+
 ## 1.10.1
 
 After an update, copy these mods: `sh-changes`, `sh-git`, `sh-files`, `sh-side`, `sh-vault`, `sh-browser`, `sh-rail`, `sh-pane` and
