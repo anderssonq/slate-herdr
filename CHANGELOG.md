@@ -10,6 +10,9 @@ After an update, copy these mods: `sh-side`, `sh-changes`, `sh-rail` and `sh-pan
 - Changes shows every repo of a folder that holds several, such as a project with one repo for the api and one for the app: one group for
   each, with its branch and its files. Commit and Stage all work on one repo, and say which. The number in the rail and in the pane header
   is the sum.
+- Right-click an agent to mark it as the leader of its space. It has a hat, a bold name and a pin. Agents find it with
+  `hc ls --json --label slate.leader=1`.
+- A line joins a space to its agents, the Agents list shows the color of the space, and a pinned agent has a small pin.
 
 ### Fixed
 - A file opened in Changes from another module shows its diff at once, not at the next read.

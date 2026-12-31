@@ -1,9 +1,10 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
-import { loadArchive, restore } from "./side-archive-view.js";
+import { agents, closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, terminals, window } from "herdr";
+import { archive, loadArchive, restore } from "./side-archive-view.js";
 import { arrangeFolders, archiveSpace, changeFolders, loadFolders, newSpaceIn, newSpaceProblem } from "./side-folder-view.js";
 import { folderById, folderOf, foldersOn, homesOf, moveFolder, moveSpace, parentOf, pathOf, removeFolder } from "./side-folders.js";
+import { HAT, leadersIn, setLeader, setPin, unmark } from "./side-leader.js";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
 
 export function formatShortcut(keys, mac) {
@@ -66,7 +67,7 @@ export class SidebarMenu {
     this.scroll = ScrollHandle.new();
     this.focus = cx.focus_handle();
     this.focus.focus();
-    if (options.menu === "folder") return;
+    if (options.menu === "folder" || options.menu === "agent") return;
     if (options.menu !== "space") {
       cx.spawn(async cx => {
         try { this.coreMachines = await coreMachines(); cx.notify(); } catch {}
@@ -139,6 +140,21 @@ export class SidebarMenu {
     ];
   }
 
+  // Nothing for an agent that ended while the menu was open, and only Restore for an archived one: a pin would not show there.
+  // A pin that the button of the row is still writing is not known here: the menu then says what the core says.
+  agentItems() {
+    const agent = agents().find(a => a.address === this.options.agent);
+    if (!agent) return [];
+    const { address, pinned } = agent, store = loadArchive(), leads = leadersIn(terminals()).has(address);
+    if (store.agents.includes(address)) return [this.closing("Restore", "mods/sh-side/put-back.svg", () => restore("agents", address))];
+    if (store.spaces.includes(agent.space)) return [];
+    return [
+      this.closing(leads ? "Remove as leader" : "Mark as leader", HAT, () => setLeader(agent, !leads)),
+      ...(leads ? [] : [this.closing(pinned ? "Unpin" : "Pin to the top", pinned ? "pin-off" : "pin", () => setPin(address, !pinned))]),
+      this.closing("Archive", "archive", () => { archive("agents", address); unmark(agent); }),
+    ];
+  }
+
   // An item that closes the menu and acts.
   closing(label, icon, action) {
     return { label, icon, action: () => { closeOverlay(props().overlay); action(); } };
@@ -194,7 +210,7 @@ export class SidebarMenu {
 
   render(t) {
     const { menu: kind } = this.options;
-    const menu = this.moving ? this.moveItems() : kind === "space" ? this.spaceItems() : kind === "folder" ? this.folderItems() : this.machines();
+    const menu = this.moving ? this.moveItems() : kind === "space" ? this.spaceItems() : kind === "folder" ? this.folderItems() : kind === "agent" ? this.agentItems() : this.machines();
     const scrolls = menu.length > 9 && (this.moving || kind === "machines");
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
@@ -204,7 +220,7 @@ export class SidebarMenu {
           if (this.colors) { this.colors = false; this.colorAt = -1; }
           else if (this.moving) this.showMoves(false);
           else closeOverlay(props().overlay);
-        } else if (e.key === "up" || e.key === "down") {
+        } else if ((e.key === "up" || e.key === "down") && menu.length) {
           this.colorAt = -1;
           this.at = (this.at + (e.key === "down" ? 1 : menu.length - 1)) % menu.length;
           if (scrolls) this.scroll.scroll_to_item(this.at);

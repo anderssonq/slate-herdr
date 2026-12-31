@@ -6,8 +6,9 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { focused, run } from "herdr";
-import { appIcon, hoverable } from "./agent-rows.js";
+import { hoverable } from "./agent-rows.js";
 import { AgentList } from "./agents.js";
+import { agentIcon, openAgentMenu, pinMark } from "./side-leader.js";
 import { memberAge, spaceAgentRow } from "./space-agents.js";
 
 const STRIP_ROW = 42;
@@ -17,12 +18,12 @@ const STRIP_MAX = 236;
 
 // The row of an agent and the rows of its helpers. `archived`: null, "agent" (on its own) or "space" (through its space).
 export function unifiedAgentRows(t, agentList, member, left, archived = null) {
-  const { agent: a, helpers, listed } = member;
+  const { agent: a, helpers, listed, isLeader } = member;
   const { folded, forced } = agentList.helperFold(a, helpers);
   const isHovered = agentList.hovered === a.address;
   const controls = [
     ...(helpers.length ? [agentList.foldButton(t, a, helpers, folded, forced)] : []),
-    ...(isHovered && archived === null ? [agentList.pinButton(t, a)] : []),
+    ...(isHovered && archived === null && !isLeader ? [agentList.pinButton(t, a)] : []),
     ...(isHovered && archived !== "space" ? [agentList.archiveControl(t, a, archived)] : []),
   ];
   const shown = focused()?.agent;
@@ -59,20 +60,21 @@ export function strip(t, agentList, { needs, pinned }, placeOf) {
 }
 
 function stripRow(t, agentList, member, where) {
-  const { agent: a, state, title } = member;
+  const { agent: a, state, title, isLeader } = member;
   const key = `strip-${a.address}`;
   const isHovered = agentList.hovered === key;
-  const pic = appIcon(a.program, 14, t);
+  const pic = agentIcon(t, a, 14, isLeader);
   const age = memberAge(member);
   return hoverable(h_flex().id(key).h(STRIP_ROW).px(8).gap(8).rounded(7).flex_none().items_center()
     .when(a.focused, (el) => el.bg(t.selected)).when(!a.focused, (el) => el.hover((s) => s.bg(t.hover))).cursor_pointer()
-    .tooltip(`${title} · ${where}`)
-    .on_click(() => run("pane.focus", { pane: a.pane })), agentList, key)
-    .when(Boolean(pic), (el) => el.child(div().flex_none().child(pic)))
+    .tooltip(`${title} · ${where}${isLeader ? " · Leader" : ""}`)
+    .on_click(() => run("pane.focus", { pane: a.pane })).on_mouse_down("right", openAgentMenu(a)), agentList, key)
+    .when(Boolean(pic), (el) => el.child(pic))
     .child(v_flex().flex_1().min_w(0)
-      .child(div().truncate().text_color(t.foreground).child(title))
+      .child(div().truncate().text_color(t.foreground).when(isLeader, (el) => el.font_semibold()).child(title))
       .child(div().truncate().text_size(11.5).text_color(t.dim).child(where)))
-    .when(isHovered, (el) => el.child(agentList.pinButton(t, a, key)))
-    .when(!isHovered && age !== null, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(age)))
+    .when(isHovered && !isLeader, (el) => el.child(agentList.pinButton(t, a, key)))
+    .when(a.pinned && !isLeader && !isHovered, (el) => el.child(pinMark(t)))
+    .when((!isHovered || isLeader) && age !== null, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(age)))
     .child(AgentList.mark(t, state, true));
 }

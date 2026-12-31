@@ -49,7 +49,7 @@ export function appIcon(program, size, t) {
 // The name of an agent where its space is already said.
 export const agentTitle = (a, { label, detail }) => detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
 
-// The agents and the live terminals below them: `helpers` (address -> its rows, at any depth), `nested` (the addresses
+// The agents and the live terminals below them: `all`; `helpers` (address -> its rows, at any depth), `nested` (the addresses
 // drawn under another agent) and `state` (the most urgent state of an agent and its helpers).
 export function families(list, all, store) {
   const listed = new Map(list.map(a => [a.address, a.status]));
@@ -70,7 +70,7 @@ export function families(list, all, store) {
   };
   const helpers = new Map(list.map(a => [a.address, tree(a.address)]));
   const state = a => topState([a.status, ...helpers.get(a.address).map(k => k.status === "done" ? "idle" : k.status)]);
-  return { listed, helpers, nested: helpersIn({ agents: list, terminals: all, store }), state };
+  return { all, listed, helpers, nested: helpersIn({ agents: list, terminals: all, store }), state };
 }
 
 // An agent with a row of its own; the others are drawn under their parent.
