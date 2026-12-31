@@ -93,6 +93,9 @@ in a terminal, or a press on one in Vault or Agents, asks where to open it: here
 
 ![Browser: a Claude Code terminal in the middle, and on the right the local page it works on, with its tab and the address localhost:4321](docs/browser.png)
 
+**"Write a note and open it."** Ask the agent in the terminal, and the note shows in Vault, or the file in Files at its line. The agent runs
+`slate-open <path>[:line]`, a small script you link once: [how to add it](docs/MAINTAINING.md#28-open-a-note-or-a-file-from-a-terminal).
+
 **One search for everything.** `⇧⌘P`, or a press on "Search or run", finds a space by its name, branch or machine,
 an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
 
@@ -180,6 +183,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | Search uses `git grep`, and Replace is off. |
 | [gh](https://cli.github.com), logged in | Git shows no pull requests. |
 | [terminal-browser](https://github.com/zenbu-labs/terminal-browser) (`brew install terminal-browser`) | Browser opens no pages. |
+| `jq` (macOS 15 or later has it) | `slate-open` does not work. |
 | The `SubagentStop` hook in [`hooks/`](hooks) | A subagent that was left behind can stay as Working. [How to add it](docs/MAINTAINING.md#the-subagentstop-hook-delivery-1b-r180-to-r184). |
 
 </details>
@@ -228,6 +232,7 @@ Mods can run programs, so here is what these do.
 - **State** is in Herdr's own storage (`shared.json` and `data/`). The usage history, and the end times that the
   optional hook writes, are in `~/.local/state/slate-herdr/`. A commit
   message you have not used yet is kept in `shared.json`, so do not type secrets in it. Picture previews are copied to your temporary folder.
+- **`slate-open`** puts a path and a line in `slate-open/` of the app home, and deletes them when it ends.
 - **Your layout file.** The rail updates the glass colors in the installed layout when the system changes
   between dark and light. Browser adds the block of its page while one is open.
 

@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy this mod: `sh-rail`. The layout, the keys and the themes do not change.
+
+### Added
+- Ask the agent in a terminal to open a note or a file, and it shows in Vault or Files. The agent runs `slate-open <path>[:line]`, which
+  you link once (section 28 of `docs/MAINTAINING.md`).
+
 ## 1.11.0
 
 After an update, copy these mods: `sh-subagents`, `sh-rail` and `sh-pane`. The layout, the keys and the themes do not change.

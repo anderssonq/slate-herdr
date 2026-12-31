@@ -470,3 +470,19 @@ A `cx.notify()` of a mod draws the whole window again, and a hidden module of th
 - **Browser** lists the local servers when its start page shows and every 30 s (`SCAN_MS`); a read runs `lsof` twice.
 
 Open: with Changes shown, the demo window drew 24 frames a second for minutes with no mod code running (a line `id("diff-lines") is ignored on a v_virtual_list` per frame in its log), then stopped at a module switch and did not come back. The cause is not known. The `.id("diff-lines")` after `v_virtual_list` in `changes-diff-view.js` does nothing in Herdr, but tests find the list by it.
+
+## 28. Open a note or a file from a terminal
+
+`mods/sh-rail/open.sh <path>[:line]` is for the agent in a terminal, when the person asks to see what it wrote. Two steps, once:
+
+1. Put it in the PATH: `ln -s ~/.config/herdr-app/mods/sh-rail/open.sh ~/.local/bin/slate-open`.
+2. Tell your agents, in the file of instructions each one reads (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`): "When I ask you to open or show a note or a file, run `slate-open <path>[:line]` after you write it."
+
+How it works:
+
+- A command of a mod takes no arguments, so the script writes `slate-open/request-<id>.json` in the app home and runs `herdr-app do sh-rail.open-<id>`. The rail checks the request (`lib/open-request.js`), posts the same `shared("slate-herdr.open")` that Search posts, shows the module and writes `reply-<id>.json`. The script prints the reply and deletes both files. The host side is in `open-host.js` and not in `main.js`, which may write only a few `shared()` keys (AC-SUB-18).
+- A `.md` file of the vault shown goes to Vault, any other file to Files. Files opens only what is below the folder it shows: the one of the focused pane, or the picked worktree.
+- It never hides the panel and never takes the keyboard. With unsaved edits, Vault and Files ask first, as always. Vault does not use the line.
+- While the window is covered or minimized, the rail keeps the last request and opens it when the window shows, because a module takes a request only for 5 s.
+- The exit codes are at the top of the script. "Sent to Vault" means that the request was posted, not that the note is on screen: Vault can ask about unsaved edits first.
+- This Mac only: an agent on another machine cannot use it.
