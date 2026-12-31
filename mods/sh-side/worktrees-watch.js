@@ -1,12 +1,14 @@
 // The worktrees of the focused repo (adapted from Herdsidian, ADR-0020): which there are, how many files each has changed and which ones
 // changed since they were last shown. It only reads git. The list goes to shared(WORKTREES_KEY) for the bar of the modules; the pick in
 // shared(PIN_KEY) is the person's: here it only ends, when its worktree is gone, or learns the new roots of its repo.
+// In a folder that is no repo it looks for the repos one level down instead: shared(REPOS_KEY).
 // Spec: .spec/worktrees-spec.md.
 import { checking, exec, focused, notify, readTextFile, setShared, shared, spaces, window } from "herdr";
 import { statusArgs, diffArgs, parseStatus, parseNumstat, sumStats, firstLine, readCollapsing, QUIET } from "./changes.js";
 import { dirsArgs, parseDirs } from "./git-log.js";
 import { folderOf } from "./git-model.js";
 import { BASES, baseOf, countArgs, defaultBranchArgs, parseCount, parseDefaultBranch } from "./git-compare.js";
+import { MAX_REPOS, REPOS_KEY, REPOS_STARTED, findArgs, foundRepos, mainOf, ownRepos } from "./repos.js";
 import { PIN_KEY, STARTED, WORKTREES_KEY, deepest, placeOf, readPin, under } from "./worktrees.js";
 
 const TICK_MS = 500;
@@ -107,7 +109,9 @@ export class WorktreesWatch {
     // shared() is persisted: a pick of another session must not decide where this one writes.
     if (!checking()) {
       globalThis[STARTED] = true;
+      globalThis[REPOS_STARTED] = true;
       this.store(PIN_KEY, null);
+      this.store(REPOS_KEY, null);
     }
     cx.spawn(async (cx) => {
       for (;;) {
@@ -135,7 +139,7 @@ export class WorktreesWatch {
     if (cwd === this.asked && Date.now() - this.at < EVERY_MS) return;
     this.asked = cwd;
     this.at = Date.now();
-    if (!cwd) { this.store(WORKTREES_KEY, null); return; }
+    if (!cwd) { this.store(WORKTREES_KEY, null); this.store(REPOS_KEY, null); return; }
     this.busy = true;
     cx.spawn(async () => {
       try { await this.read(cwd); }
@@ -156,7 +160,12 @@ export class WorktreesWatch {
     }
     if (!current()) return;
     const all = r.code === 0 ? parseWorktrees(r.stdout) : [];
-    if (!all.length) { this.store(WORKTREES_KEY, null); return; }
+    if (!all.length) {
+      this.store(WORKTREES_KEY, null);
+      await this.repos(cwd, current);
+      return;
+    }
+    this.noRepos(cwd);
     const repo = all[0].path;
     // With one worktree only the list runs, unless a pick of this folder has to be checked.
     const picked = placeOf({ cwd }, pin).pin;
@@ -185,6 +194,21 @@ export class WorktreesWatch {
       if (!current()) return;
     }
     this.apply(list, read, repo);
+  }
+
+  // The repos in the folders of `cwd`.
+  async repos(cwd, current) {
+    const { stdout } = await exec("sh", findArgs(cwd), {});
+    const found = await Promise.all(foundRepos(stdout).map(async (root) => ({ root, main: mainOf(root, await gitFile(root)) })));
+    const roots = ownRepos(found).slice(0, MAX_REPOS);
+    if (!current()) return;
+    if (roots.length) this.store(REPOS_KEY, { cwd, roots });
+    else this.noRepos(cwd);
+  }
+
+  // An empty list says that a folder that had repos has none now; null says nothing about it yet.
+  noRepos(cwd) {
+    this.store(REPOS_KEY, shared(REPOS_KEY)?.cwd === cwd ? { cwd, roots: [] } : null);
   }
 
   // Ends a pick whose worktree is gone, and gives a pick that stays the roots of now. -> the other repos known inside this one.

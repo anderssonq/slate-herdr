@@ -65,7 +65,8 @@ export function takeMenuRequest(view, cx) {
   const request = pendingMenu(shared(MENU_KEY), { mod: MOD, handled: new Set([...ran, view.menuFound]), now: Date.now() });
   const act = OPS.get(request?.op), target = request?.target ?? {};
   if (!act || (copies.has(target.copy) && target.copy !== view.copyId)) return;
-  cx.spawn((c) => {
+  cx.spawn(async (c) => {
+    await c.sleep(0); // Herdr starts a task inside the render that spawns it, where notify() throws
     if (ran.has(request.id) || view.read?.state !== "ready") return;
     ran.add(request.id);
     if (target.root && target.root !== view.read.root) notify({ title: "That menu was opened in another repo. Nothing was done.", level: "info" });
@@ -90,10 +91,21 @@ export function readOpen(view, cx) {
   if (view.read?.state !== "ready") return;
   view.openHandled = pending.raw.id;
   view.openPending = null;
-  const out = changesOpenRequest({ ...pending.raw, at: now }, { handled: null, now, root: view.read.root, rows: view.rows() });
-  if (!out) return;
-  cx.spawn((c) => {
-    if (out.row) view.select(out.row, c);
+  // Only after the first wait of the task: Herdr starts it inside this render, where notify() throws.
+  const find = () => changesOpenRequest({ ...pending.raw, at: now }, { handled: null, now, root: view.read.root, rows: view.rows() });
+  // The file can be in another of the repos shown.
+  const other = view.repoOf(pending.raw.path);
+  if (!other && !find()) return;
+  const { cwd } = view;
+  cx.spawn(async (c) => {
+    await c.sleep(0);
+    // The rows of a repo that was not the active one can be some rounds old, and the file can be new.
+    if (other && view.turnTo(other, c)) await view.refresh(c, false);
+    // The person went to another folder in between: the request was not about it.
+    if (view.cwd !== cwd || view.read?.state !== "ready") return;
+    const out = find() ?? { row: null };
+    if (out.row && view.repos) view.selectByKey(out.row, c);
+    else if (out.row) view.select(out.row, c);
     else notify({ title: "No changes in this file", level: "info" });
   });
 }

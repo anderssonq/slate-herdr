@@ -2,8 +2,9 @@
 // to its subagents and its changes. A modified clone of the shipped sheet-pane (Apache-2.0; see NOTICE). One copy per pane.
 import { View, div, svg, image, Background, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, exec, hc, home, layout, panes, props, readTextFile, run, spaces, theme, window as win } from "herdr";
-import { changedCount, statusArgs } from "./badge.js";
+import { checking, exec, hc, home, layout, panes, props, readTextFile, run, shared, spaces, theme, window as win } from "herdr";
+import { changedIn, statusArgs } from "./badge.js";
+import { REPOS_KEY, reposFor } from "./repos.js";
 import { animated } from "./motion.js";
 import { chipsOf, folderLabel, nameOf, readable } from "./pane-model.js";
 import { panelState, routeModule } from "./panel.js";
@@ -31,18 +32,21 @@ const glow = (from, to) => globalThis.window.paint_path(PathBuilder.fill().add_p
 const GIT_MS = 9000; // under two rounds of RAIL_MS, so git runs every 10 s
 const STUCK_MS = 30000;
 const answers = new Map();
+const groups = new Map(); // folder -> the repos in it: the shared list is only about the focused folder
 const crowded = new Set(); // folders with too many untracked files (badge.js)
 
 function changesOf(cwd) {
-  const now = Date.now();
+  const now = Date.now(), roots = reposFor(shared(REPOS_KEY), cwd);
+  if (roots) groups.set(cwd, roots);
+  else if (shared(REPOS_KEY)?.cwd === cwd) groups.delete(cwd); // the folder became a repo, or has none any more
   for (const [key, a] of answers) if (now - a.at >= (a.busy ? STUCK_MS : GIT_MS)) answers.delete(key);
   const known = answers.get(cwd);
   if (known) return known.promise;
   const answer = { at: now, busy: true, promise: null };
-  answer.promise = changedCount(cwd, crowded, async (mode) => {
-    const out = await exec("git", statusArgs(cwd, mode), { cwd });
+  answer.promise = changedIn(groups.get(cwd) ?? [cwd], crowded, async (root, mode) => {
+    const out = await exec("git", statusArgs(root, mode), { cwd: root });
     return out.code === 0 ? out.stdout : "";
-  }).catch(() => 0).finally(() => { answer.busy = false; answer.at = Date.now(); });
+  }).finally(() => { answer.busy = false; answer.at = Date.now(); });
   answers.set(cwd, answer);
   return answer.promise;
 }
