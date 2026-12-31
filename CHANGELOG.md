@@ -2,13 +2,14 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
-## Unreleased
+## 1.12.0
 
 After an update, copy this mod: `sh-rail`. The layout, the keys and the themes do not change.
 
 ### Added
 - Ask the agent in a terminal to open a note or a file, and it shows in Vault or Files. The agent runs `slate-open <path>[:line]`, which
-  you link once (section 28 of `docs/MAINTAINING.md`).
+  you link once (section 28 of `docs/MAINTAINING.md`). While the window draws nothing (covered, minimized or behind a locked screen), the
+  last request waits and opens when the window shows.
 
 ## 1.11.0
 
