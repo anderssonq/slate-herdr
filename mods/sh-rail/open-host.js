@@ -1,6 +1,6 @@
 // open.sh asked to show a note or a file: reads its request, posts the one the modules know, shows the module and replies to the script.
 // The rules are in open-request.js. Apart from main.js, which holds the Subagents data and may write only a few shared() keys.
-import { appHome, focused, layout, notify, panes, readTextFile, run, setShared, shared, spaces, window, writeTextFile } from "herdr";
+import { appHome, focused, layout, notify, panes, readTextFile, run, setShared, shared, spaces, writeTextFile } from "herdr";
 import { OPEN_KEY, openTarget, readOpen } from "./open-request.js";
 import { panelState } from "./panel.js";
 import { PIN_KEY, placeOf } from "./worktrees.js";
@@ -15,40 +15,52 @@ export function shownFolder(kept) {
   return placeOf({ cwd: pane?.cwd || focus?.cwd || space?.folder || null, on: null }, shared(PIN_KEY)).cwd;
 }
 
-function show({ reason, request, commands }) {
-  if (reason) { notify({ title: "Cannot open the file", body: reason, level: "info" }); return; }
-  setShared(OPEN_KEY, request);
-  for (const [name, args] of commands) run(name, args);
-}
+// A module takes a request in its render, and only for 5 s: a frame that comes later than this can have missed it.
+const IN_TIME_MS = 4000;
+const FRAME_MS = 1000;
 
-// take(id): runs one request. tick(): called often, opens what waited for the window.
+// take(id): runs one request. tick(): called often. drawn(): the rail draws, and so does the window.
+// A covered window, or a locked screen (there window().visible stays true), draws nothing and the request gets old. So it is kept until a
+// frame comes in time, and posted again after a late one. The id stays the same: a module that took it does not take it again.
 export function terminalOpen() {
-  let waits = null, kept = null;
+  let waits = null, late = false, kept = null, onFrame = [];
   const targetOf = (open) => {
     const vault = shared("herdsidian.vault") || shared("slate-herdr.vault");
     return openTarget(open, { now: Date.now(), vault, folder: shownFolder(kept), state: panelState(layout()) });
   };
+  const show = (open) => {
+    const { reason, request, commands, name } = targetOf(open);
+    if (reason) { notify({ title: "Cannot open the file", body: reason, level: "info" }); return { reason }; }
+    waits = { open, at: request.at };
+    late = false;
+    setShared(OPEN_KEY, request);
+    for (const [command, args] of commands) run(command, args);
+    return { name };
+  };
   return {
-    async take(id) {
+    async take(id, cx) {
       const file = (kind) => `${appHome()}/slate-open/${kind}-${id}.json`;
       const read = readOpen(await readTextFile(file("request")), { now: Date.now() });
       if (!read) return;
-      const open = { id, ...read };
-      const target = targetOf(open);
-      // A window that nobody sees draws nothing, and a module takes a request only for 5 s: it waits until the window shows.
-      const wait = !target.reason && !window()?.visible;
-      if (!target.reason) waits = wait ? open : null; // a refused one does not cancel the one that waits
-      if (!wait) show(target);
-      const text = target.reason ?? (wait ? `Opens in ${target.name} when the Herdr window shows` : `Sent to ${target.name}`);
-      await writeTextFile(file("reply"), JSON.stringify({ ok: !target.reason, text }), null);
+      const frame = new Promise((resolve) => { onFrame.push(() => resolve(true)); });
+      const { reason, name } = show({ id, ...read });
+      const seen = !reason && await Promise.race([frame, cx.sleep(FRAME_MS)]) === true;
+      const text = reason ?? (seen ? `Sent to ${name}` : `Opens in ${name} when the Herdr window shows`);
+      await writeTextFile(file("reply"), JSON.stringify({ ok: !reason, text }), null);
     },
     tick() {
       const focus = focused();
       if (focus?.terminal) kept = focus;
-      if (!waits || !window()?.visible) return;
-      const open = waits;
+      if (!waits || !late) return;
+      const { open } = waits;
       waits = null;
-      show(targetOf(open));
+      show(open);
+    },
+    drawn() {
+      for (const seen of onFrame.splice(0)) seen();
+      if (!waits) return;
+      if (Date.now() - waits.at < IN_TIME_MS) waits = null;
+      else late = true;
     },
   };
 }

@@ -48,7 +48,7 @@ export default class Rail extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const name = await nextCommand(), open = openId(name);
-        if (open) cx.spawn(() => this.opener.take(open));
+        if (open) cx.spawn((c) => this.opener.take(open, c));
         else { this.command(name); cx.notify(); }
       }
     });
@@ -288,6 +288,7 @@ export default class Rail extends View {
   }
 
   render(cx) {
+    this.opener.drawn();
     const t = theme();
     this.sync(t);
     const tree = layout();

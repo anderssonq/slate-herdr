@@ -71,9 +71,9 @@ test("openTarget never hides the panel: nothing to run when the module is shown,
 
 const herdr = globalThis.__herdsidianStubs.herdr;
 const HERE = { space: "s1", pane: "p1", terminal: "t1", cwd: REPO }, LOCAL = { id: "s1", active: true, machine: null, folder: "/me" };
-let paneList = [], focus = HERE, space = LOCAL, visible = true, wake = null, sleepers = [];
+let paneList = [], focus = HERE, space = LOCAL, wake = null, sleepers = [];
 Object.assign(herdr, {
-  window: () => ({ platform: "macos", visible, active: true }),
+  window: () => ({ platform: "macos", visible: true, active: true }),
   nextCommand: () => new Promise((resolve) => { wake = resolve; }),
   focused: () => focus,
   spaces: () => [space],
@@ -84,8 +84,8 @@ Object.assign(herdr, {
 });
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve)); };
 
-async function rail({ active = "files", hidden = false } = {}) {
-  visible = true; sleepers = []; focus = HERE; space = LOCAL; paneList = [];
+async function rail({ active = "files", hidden = false, draws = true } = {}) {
+  sleepers = []; focus = HERE; space = LOCAL; paneList = [];
   Object.assign(state, { shared: { "herdsidian.vault": VAULT }, runs: [], toasts: [], files: {}, layout: { id: "root", children: [
     { id: "side-panel", hidden, children: [{ id: "side-body", active, children: ["files", "vault"].map((id) => ({ id })) }] },
   ] } });
@@ -96,15 +96,21 @@ async function rail({ active = "files", hidden = false } = {}) {
   during(base, (cx) => view.init({}, cx));
   await settle();
   state.runs.length = 0;
+  const draw = () => during(base, (cx) => view.render(cx));
+  const pass = async (wait) => { const due = sleepers.filter(([ms]) => ms === wait); sleepers = sleepers.filter(([ms]) => ms !== wait); for (const [, go] of due) go(); await settle(); };
   return {
+    draw,
     async ask(over = {}, id = "a1") {
       state.files[`/app/slate-open/request-${id}.json`] = JSON.stringify(raw({ at: Date.now(), ...over }));
       wake(`open-${id}`);
       await settle();
+      if (draws) draw();
+      await settle();
+      await pass(1000);
       assert.deepEqual(errors, []);
     },
     reply: (id = "a1") => JSON.parse(state.files[`/app/slate-open/reply-${id}.json`] ?? "null"),
-    async tick() { const due = sleepers.filter(([ms]) => ms === 500); sleepers = sleepers.filter(([ms]) => ms !== 500); for (const [, go] of due) go(); await settle(); },
+    tick: () => pass(500),
   };
 }
 const runs = () => state.runs.map(([name, args]) => [name, args]);
@@ -159,21 +165,36 @@ test("the rail says why it refuses, in the reply and in a notice, and shows noth
   assert.equal(state.shared["slate-herdr.open"], undefined);
 });
 
-test("with the window covered the request waits, and opens once when the window shows", async () => {
-  const r = await rail();
-  visible = false;
+test("a window that draws nothing (covered, or a locked screen, where it still says visible): the request opens when it draws again", async (t) => {
+  let ahead = 0;
+  const real = Date.now;
+  Date.now = () => real() + ahead;
+  t.after(() => { Date.now = real; });
+  const r = await rail({ draws: false });
   await r.ask();
   assert.deepEqual(r.reply(), { ok: true, text: "Opens in Vault when the Herdr window shows" });
   await r.ask({ paths: ["/else/a.js"] }, "a2");
   assert.equal(r.reply("a2").ok, false, "a refused one does not cancel the one that waits");
+  const first = state.shared["slate-herdr.open"].at;
   await r.tick();
-  assert.equal(state.shared["slate-herdr.open"], undefined);
-  visible = true;
+  assert.equal(state.shared["slate-herdr.open"].at, first, "nothing is written while nothing is drawn");
+  // One forced frame (a shot) is not enough: the request is posted again, and again after the next late frame.
+  // 5 s is the age at which a module refuses a request.
+  for (const later of [5000, 3_600_000]) {
+    ahead += later;
+    state.runs.length = 0;
+    r.draw();
+    await r.tick();
+    assert.deepEqual(runs(), [SELECT("vault")], "the module shows again too");
+    assert.equal(state.shared["slate-herdr.open"].id, "a1");
+    assert.ok(Date.now() - state.shared["slate-herdr.open"].at < 1000, "fresh again");
+  }
+  r.draw();
+  const last = state.shared["slate-herdr.open"].at;
+  ahead += 60_000;
+  r.draw();
   await r.tick();
-  assert.equal(state.shared["slate-herdr.open"].id, "a1");
-  assert.deepEqual(runs(), [SELECT("vault")]);
-  await r.tick();
-  assert.equal(runs().length, 1);
+  assert.equal(state.shared["slate-herdr.open"].at, last, "a frame in time ends it");
 });
 
 test("the folder rule of the rail gives what the functions of Files give, for every kind of focus", async () => {
@@ -200,7 +221,7 @@ test("open-host.js stays apart from the Subagents data of the rail: one shared()
   const host = read("open-host.js"), main = read("main.js");
   assert.deepEqual(host.match(/setShared\([^,)]*/g), ["setShared(OPEN_KEY"]);
   assert.doesNotMatch(host, /from "\.\/subagents/);
-  assert.deepEqual([...main.matchAll(/terminalOpen\(.*?\)|this\.opener\..*?\)/g)].map(([call]) => call), ["terminalOpen()", "this.opener.take(open)", "this.opener.tick()"]);
+  assert.deepEqual([...main.matchAll(/terminalOpen\(.*?\)|this\.opener\..*?\)/g)].map(([call]) => call), ["terminalOpen()", "this.opener.take(open, c)", "this.opener.tick()", "this.opener.drawn()"]);
 });
 
 // ---- the script, with a stand-in herdr-app ----
