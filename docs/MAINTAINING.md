@@ -487,7 +487,7 @@ How it works:
 - The exit codes are at the top of the script. "Sent to Vault" means that the request was posted and the window drew, not that the note is on screen: Vault can ask about unsaved edits first. "Opens in Vault when the Herdr window shows" means posted, with no frame within 1 s.
 - This Mac only: an agent on another machine cannot use it.
 
-## 29. A folder with several repos
+## 29. A folder with several repos, and the leader of a space
 
 - Changes: a folder that is no repo shows the repos one level down, one group each. `mods/sh-side/worktrees-watch.js` looks for them (12 at most; never hidden folders, `/` or the home folder) and stores `slate-herdr.repos`, `{ cwd, roots }`. `lib/repos.js` is pure. A linked worktree of a repo in the list is left out.
 - One repo is the active one (`view.at`), and `view.read` is its read: the diff, the message, the cards and the gates work on it as on the only repo, so they did not change. A press on a row of another group makes that one active first. What was drawn for a repo does nothing when another one is active by then (`here` in `main.js`).
@@ -495,3 +495,4 @@ How it works:
 - The rail and the pane header add the repos up (`changedIn`) and read them all each time. Changes reads the active repo as before, and the others every third round.
 - Known limits: Search, Files and Git do not group repos. With the sidebar hidden since the start there is no list, as with worktrees. No count of viewed files with several repos.
 - Herdr starts the task of `cx.spawn` inside the render that calls it, and `cx.notify()` throws there. In a task that starts from a render, `await c.sleep(0)` before the first change of the view. The test kits start it later, so they do not show it: use `asInHerdr` of `tests/changes-repos.test.js`.
+- The leader: a right click on an agent sets the terminal labels `slate.leader` and `herdr.pinned` (`mods/sh-side/side-leader.js`). One for each space, always pinned; to archive it ends the role. `hc ls --json` does not print labels: find it with `hc ls --json --label slate.leader=1`.

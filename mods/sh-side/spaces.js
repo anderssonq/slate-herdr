@@ -13,7 +13,7 @@ import { AgentList } from "./agents.js";
 import { archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
 import { arrangeFolders, archiveSpace, changeFolders, fileNewSpaces, folderRow, indent, loadFolders } from "./side-folder-view.js";
 import { foldersRecord, moveFolder, moveSpace, pruneFolders, setFolded } from "./side-folders.js";
-import { agentMembers, agentsSeal, bySpace, shownAgents, spaceAgentRow, stateOf } from "./space-agents.js";
+import { agentMembers, agentsSeal, bySpace, shownAgents, spaceAgentRow, stateOf, withLegs } from "./space-agents.js";
 import { archivedRows, dropTarget, sideOrder, sideTree, storedOrder, treeRows } from "./side-order.js";
 import { isWhereYouAre, strip, stripMembers, unifiedAgentRows } from "./unified-list.js";
 import { watchRoot } from "./watch.js";
@@ -108,6 +108,16 @@ const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().r
 
 const colorFill = (t, color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
   ? color : t[color ?? DEFAULT_COLOR] ?? t[DEFAULT_COLOR];
+
+// Where the lines to the agents of a space go: from the middle of its mark, or of its branch icon in the `tree` of a repo. They are the
+// color of the space, softer: mixed with the background, because lines that cross would show through an alpha.
+const isHex = (color) => /^#[0-9a-f]{6}/i.test(color);
+const softer = (color, ground) => (isHex(color) && isHex(ground)
+  ? `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.6 + parseInt(ground.slice(i, i + 2), 16) * 0.4).toString(16).padStart(2, "0")).join("")}` : color);
+function legsOf(t, fill, depth, tree) {
+  const middle = tree ? 28 : lettersOn() ? 9 : 7; // the mark with a letter is wider
+  return { color: softer(fill, t.canvas), x: indent(depth) + middle, reach: (tree ? 41 : 19) - middle };
+}
 
 // Keep the whole leading emoji in the avatar (same rule in spaces and picker).
 // Newer pictographs such as 🖥 may be drawn as emoji without VS16. A trailing
@@ -680,7 +690,7 @@ export class SpaceList {
     this.noteAges([...hidden.flatMap(inside), ...away]);
     return [head,
       ...hidden.flatMap((row) => [this.row({ row, depth: 0 }, t, markFill(t, colors[row.w.id]), true),
-        ...inside(row).flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0) + 24, "space"))]),
+        ...withLegs(inside(row).map((m) => unifiedAgentRows(t, this.agentList, m, indent(0) + 24, "space")), legsOf(t, markFill(t, colors[row.w.id]), 0, false))]),
       ...away.flatMap((m) => unifiedAgentRows(t, this.agentList, m, indent(0), "agent"))];
   }
 
@@ -768,7 +778,8 @@ export class SpaceList {
     const here = { kind: "space", id: w.id };
     const left = indent(depth) + (tree ? 46 : 24);
     const isAfter = this.edgeOn(here) === "after";
-    const rows = members.flatMap((m) => (this.agentList ? unifiedAgentRows(t, this.agentList, m, left) : [spaceAgentRow(t, m, left)]));
+    const groups = members.map((m) => (this.agentList ? unifiedAgentRows(t, this.agentList, m, left) : [spaceAgentRow(t, m, left)]));
+    const rows = withLegs(groups, legsOf(t, fill, depth, tree));
     return v_flex().flex_none().child(row).children(rows.map((el, i) => this.droppable(el, here)
       .when(isAfter && i === rows.length - 1, (el) => el.child(this.dropLine("after", depth, t)))));
   }

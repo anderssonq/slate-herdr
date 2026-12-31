@@ -1,11 +1,11 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, openOverlay, props, run, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { FolderName } from "./side-folder-view.js";
 import { hasViews, isUnified, switchView } from "./side-view.js";
-import { SpaceList } from "./spaces.js";
+import { SpaceList, markFill } from "./spaces.js";
 import { stripHeight } from "./unified-list.js";
 import { WorktreesWatch } from "./worktrees-watch.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
@@ -177,7 +177,8 @@ export default class SheetSide extends View {
 
   agentList(t, narrow) {
     const grouped = groupedBySpace();
-    const rows = this.agents.rows(t, narrow); // first: the title counts what they show
+    const colors = shared("space.colors") ?? {};
+    const rows = this.agents.rows(t, narrow, id => markFill(t, colors[id])); // first: the title counts what they show
     const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));

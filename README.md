@@ -125,6 +125,9 @@ review it from where you are. Nothing switches by itself: a dot tells you that a
 **Several repos in one folder.** Open an agent in the parent folder of your api, web and app repos, and Changes shows the files of each
 one in its own group. A commit goes to one repo, and the button says which.
 
+**A leader for each space.** Right-click an agent and mark it as the leader: it gets a hat and stays on top. A line joins each space to its
+agents, and in the Agents list a small square has the color of the space.
+
 **Full width.** `⇧⌘M` gives the module the whole work area. Changes then shows the diff in two columns, beside the files. Drag the line between them to resize.
 
 **Glass, dark and light.** The desktop shows blurred behind the sidebars, while terminals and modules stay

@@ -6,6 +6,7 @@ import { helperName, labelsFor } from "./agent-labels.js";
 import { CHANGED_KEY, age, agedState, agentTitle, agesOf, appIcon, families, haveAged, hoverable, isListed, topState, urgency } from "./agent-rows.js";
 import { workingMark } from "./motion.js";
 import { archive, archiveButton, archivedHeader, loadArchive, restore } from "./side-archive-view.js";
+import { PIN_LABEL, agentIcon, leadersIn, openAgentMenu, pinMark, setLeader } from "./side-leader.js";
 import { isUnified } from "./side-view.js";
 
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
@@ -21,6 +22,8 @@ function mark(t, status, compact = false, color = t.foreground) {
   slot.child(shape.size(12).flex_none());
   return compact ? slot.w(14) : slot.child(div().text_size(10.5).font_semibold().child(words[status]));
 }
+
+const spaceMark = fill => div().size(8).rounded(2).flex_none().bg(fill);
 
 // Agent address -> helpers folded (true) or shown (false), as the person last chose. Read fresh
 // each time: several copies of this mod share the store, and none may write over another's click.
@@ -66,6 +69,7 @@ export class AgentList {
 
   archive(agent, cx) {
     archive("agents", agent.address);
+    if (leadersIn(terminals()).has(agent.address)) setLeader(agent, false);
     if (agent.pinned) this.writePin(agent.address, false, cx);
   }
 
@@ -81,7 +85,7 @@ export class AgentList {
     const pending = pins.filter(address => {
       if (typeof address !== "string" || !address) return false;
       const terminal = live.get(address);
-      if (!terminal || terminal.labels?.["herdr.pinned"]) {
+      if (!terminal || terminal.labels?.[PIN_LABEL]) {
         this.restoringPins.delete(address);
         return !terminal;
       }
@@ -121,7 +125,7 @@ export class AgentList {
         for (let next = this.pendingPins.get(address); next; next = this.pendingPins.get(address)) {
           let accepted = false;
           try {
-            const result = await hc(["label", address, `herdr.pinned=${next.pinned ? "1" : ""}`]);
+            const result = await hc(["label", address, `${PIN_LABEL}=${next.pinned ? "1" : ""}`]);
             accepted = result.code === 0;
           } catch {}
           if (this.pendingPins.get(address) !== next) continue;
@@ -214,28 +218,31 @@ export class AgentList {
     });
   }
 
-  // `archived`: null, "agent" (on its own: it can be restored) or "space" (through its space).
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced, archived) {
+  // `archived`: null, "agent" (on its own: it can be restored) or "space" (through its space). `fill`: the color of its space.
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, archived, { isLeader, fill }) {
     const duration = age(now - this.changed[a.address].at);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
-    const pic = appIcon(a.program, 15, t);
+    const pic = agentIcon(t, a, 15, isLeader);
     const full = byPriority || a.pinned || archived !== null;
     const title = full ? a.space_name || label : agentTitle(a, { label, detail });
     this.ages.push({ at: this.changed[a.address].at, label: duration });
     return hoverable(h_flex().id(`agent-${a.address}`), this, a.address).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(a.focused, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).cursor_pointer()
-      .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
-      .on_click(() => run("pane.focus", { pane: a.pane }))
-      .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
+      .tooltip([a.space_name, detail, machine, isLeader && "Leader"].filter(Boolean).join(" · "))
+      .on_click(() => run("pane.focus", { pane: a.pane })).on_mouse_down("right", openAgentMenu(a))
+      // Where the row says its space, it has the mark of the Spaces list too.
+      .when(full, el => el.child(spaceMark(fill)))
+      .when(Boolean(pic), el => el.child(pic.id(`agent-icon-${a.address}`)
         .when(members.length > 0 && !forced, icon => icon.on_click(this.toggleHelpers(a, folded)))))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
-        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
+        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused && !isLeader ? t.muted : t.foreground).when(isLeader, el => el.font_semibold()).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
       .when(members.length > 0, el => el.child(this.foldButton(t, a, members, folded, forced)))
-      .when(this.hovered === a.address && archived === null, el => el.child(this.pinButton(t, a)))
+      .when(this.hovered === a.address && archived === null && !isLeader, el => el.child(this.pinButton(t, a)))
       .when(this.hovered === a.address && archived !== "space", el => el.child(this.archiveControl(t, a, archived)))
+      .when(a.pinned && !isLeader && this.hovered !== a.address, el => el.child(pinMark(t)))
       .when(this.hovered !== a.address, el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration)))
       .child(mark(t, a.status, byPriority && !a.pinned && archived === null));
   }
@@ -272,7 +279,8 @@ export class AgentList {
     return { list, store, family: families(list, all, store), changed: this.changed, now };
   }
 
-  rows(t, rail) {
+  // `fillOf`: space id -> the color of its mark.
+  rows(t, rail, fillOf) {
     const { list, store, family, now } = this.read();
     const { listed, helpers } = family;
     this.ages = [];
@@ -305,24 +313,24 @@ export class AgentList {
       const section = state ?? "idle";
       const id = byPriority ? `status-${section}` : `space-${agent.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
-      else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null });
+      else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, members: [item], state: byPriority ? section : null, fill: byPriority ? null : fillOf(agent.space) });
     }
-    const choices = helperChoices();
+    const choices = helperChoices(), leaders = leadersIn(family.all);
     const draw = ({ agent: a }, archived) => {
       const kids = helpers.get(a.address);
       const { folded, forced } = this.helperFold(a, kids, choices);
-      return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, archived),
+      return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, archived, { isLeader: leaders.has(a.address), fill: fillOf(a.space) }),
         ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority && archived === null)))];
     };
     const archivedHead = away.length ? [archivedHeader(t, { id: "agents-archived", count: away.length, needs: away.some(({ state }) => state === "blocked"),
       open: this.archivedOpen, toggle: () => { this.archivedOpen = !this.archivedOpen; } })] : [];
     const archivedRows = this.archivedOpen ? away.flatMap(item => draw(item, store.spaces.includes(item.agent.space) ? "space" : "agent")) : [];
-    return [...groups.flatMap(({ id, label, members, state }) => {
+    return [...groups.flatMap(({ id, label, members, state, fill }) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = topState(members.map(({ agent }) => agent.status));
       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
-        .text_color(idle ? t.muted : t.foreground).child(div().font_medium().truncate().child(label))
+        .text_color(idle ? t.muted : t.foreground).when(Boolean(fill), el => el.child(spaceMark(fill))).child(div().font_medium().truncate().child(label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
         .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
