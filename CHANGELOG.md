@@ -2,6 +2,18 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy these mods: `sh-side`, `sh-changes`, `sh-rail` and `sh-pane`. The layout, the keys and the themes do not change.
+
+### Added
+- Changes shows every repo of a folder that holds several, such as a project with one repo for the api and one for the app: one group for
+  each, with its branch and its files. Commit and Stage all work on one repo, and say which. The number in the rail and in the pane header
+  is the sum.
+
+### Fixed
+- A file opened in Changes from another module shows its diff at once, not at the next read.
+
 ## 1.12.0
 
 After an update, copy this mod: `sh-rail`. The layout, the keys and the themes do not change.

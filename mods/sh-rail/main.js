@@ -7,7 +7,8 @@ import { RAIL_MS, followTarget, oneReader, noticeStep, countWorking, badgeText, 
 import { toggleFull } from "./full.js";
 import { syncSheet, sheetOf, borderOf, GLASS_IDS } from "./glass.js";
 import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, railTarget } from "./rail-order.js";
-import { changedCount, statusArgs } from "./badge.js";
+import { changedIn, statusArgs } from "./badge.js";
+import { REPOS_KEY, reposFor } from "./repos.js";
 import { isDark } from "./tokens.js";
 import { due } from "./idle.js";
 import { terminalOpen } from "./open-host.js";
@@ -155,21 +156,21 @@ export default class Rail extends View {
   // Starts the status read at once (the exec call is made before the first await). The ticket tells refresh if a newer read started.
   query(cwd) {
     // The newest read for this folder is still running: share it (the poll and a render can start together).
-    if (this.latest?.cwd === cwd && this.latest.busy) return this.latest.promise;
-    const entry = { cwd, busy: true, promise: null };
-    entry.promise = this.run(cwd).finally(() => { entry.busy = false; });
+    const roots = this.rootsOf(cwd), key = JSON.stringify([cwd, roots]);
+    if (this.latest?.key === key && this.latest.busy) return this.latest.promise;
+    const entry = { key, busy: true, promise: null };
+    entry.promise = this.run(cwd, roots).finally(() => { entry.busy = false; });
     this.latest = entry;
     return entry.promise;
   }
 
-  async run(cwd) {
+  // The folder, or the repos in it when it is none itself.
+  rootsOf(cwd) { return reposFor(shared(REPOS_KEY), cwd) ?? [cwd]; }
+
+  async run(cwd, roots) {
     const ticket = ++this.ticket;
     if (!cwd || this.isRemote()) return { count: 0, ticket };
-    try {
-      return { count: await changedCount(cwd, this.normal, (mode) => this.read(cwd, mode)), ticket };
-    } catch {
-      return { count: 0, ticket };
-    }
+    return { count: await changedIn(roots, this.normal, (root, mode) => this.read(root, mode)), ticket };
   }
 
   // `cx` must be a long-lived one (from cx.spawn), not the cx of a render: it is used after the await.
@@ -297,7 +298,8 @@ export default class Rail extends View {
     const focus = focused()?.cwd ?? null, { cwd, pin } = placeOf({ cwd: focus, on: null }, shared(PIN_KEY));
     const remote = this.isRemote();
     if (remote !== this.remote) { this.remote = remote; this.cwd = undefined; }
-    if (cwd !== this.cwd) { this.cwd = cwd; if (!checking()) { const pending = this.query(cwd); cx.spawn((c) => this.refresh(c, cwd, pending)); } }
+    const roots = this.rootsOf(cwd).join("\0");
+    if (cwd !== this.cwd || roots !== this.roots) { Object.assign(this, { cwd, roots }); if (!checking()) { const pending = this.query(cwd); cx.spawn((c) => this.refresh(c, cwd, pending)); } }
     // A new followed terminal reads at once (render reads nothing itself).
     if (this.follow() && this.subAllowed()) cx.spawn((c) => this.subagents(c));
     // A module button draws only for a module in the layout tree (F12). No active fill while the panel is hidden.

@@ -10,8 +10,8 @@ export const labelOf = (action) => OWN_LABELS[action] ?? LABELS[action] ?? "Anot
 
 export const runningText = (busy) => `${labelOf(busy.action)} is running`;
 
-// The words of the Commit Button: how many files it takes (AC-D2-MSG-2).
-export const commitLabel = (staged) => (staged > 0 ? `Commit ${staged} ${staged === 1 ? "file" : "files"}` : "Commit");
+// The words of the Commit Button: how many files it takes (AC-D2-MSG-2), and in which repo when the folder has several.
+export const commitLabel = (staged, repo = null) => `Commit${staged > 0 ? ` ${staged} ${staged === 1 ? "file" : "files"}` : ""}${repo ? ` in ${repo}` : ""}`;
 
 // One argument per item; the message is one whole argument after -m. No flag besides -m (AC-CHG-6).
 export const commitCommand = (root, message) => ({ cmd: "git", args: ["-C", root, "commit", "-m", message] });

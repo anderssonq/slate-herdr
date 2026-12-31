@@ -73,6 +73,8 @@ export function cardView(card) {
   return { ...confirmOf(card), lines: [] };
 }
 
+export const readError = (read) => read.error || "Git could not read this repo";
+
 // What the list area shows: { kind, text, action? } from stateOf. `read` is the last read, null before the first.
 // Later reads keep the old rows, so a read in flight shows "Loading…" only when there is nothing to show.
 export function viewState({ folder, read, loading }) {
@@ -80,7 +82,7 @@ export function viewState({ folder, read, loading }) {
     folder,
     repo: read ? read.state !== "norepo" : true,
     loading: loading && !read,
-    error: read?.state === "error" ? (read.error || "Git could not read this repo") : null,
+    error: read?.state === "error" ? readError(read) : null,
     empty: read?.state === "ready" && read.count === 0 ? "No changes" : false,
   });
 }

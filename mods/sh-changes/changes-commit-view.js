@@ -23,6 +23,7 @@ function confirmCard(t, dark, m, on) {
   const view = cardView(m.card);
   const reason = m.busy ? runningText(m.busy) : null;
   return box(t, dark, "changes-confirm")
+    .when(Boolean(m.repo), (el) => el.child(pathLine(t, m.repo)))
     .child(textLine(t, view.text))
     .children(view.lines.map((line) => pathLine(t, line)))
     .child(div().flex().items_center().justify_end().gap(8)
@@ -37,6 +38,7 @@ function outcome(t, dark, m, on) {
     .child(div().flex().items_center().justify_end().child(small(t, "changes-result-dismiss", "Dismiss", "outline", null, (cx) => on.dismiss(cx))));
 }
 
+// m.repo: the folder of the repo when Changes shows several, else null: a card says where it writes.
 // m = { input: InputState, card, result, commitLabel, commitReason, stageAllReason, busy };
 // on = { commit, stageAll, confirm, cancel, dismiss, submit }: submit(cx) is cmd-enter in the field; a plain Enter does nothing.
 export function commitView(t, dark, m, on) {

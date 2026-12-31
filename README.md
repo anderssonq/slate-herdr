@@ -122,6 +122,9 @@ you have installed open beside the menu, and the one you pick starts in the new 
 **Worktrees.** When an agent works in another git worktree, a bar in Files, Search, Changes and Git lets you pick that worktree and
 review it from where you are. Nothing switches by itself: a dot tells you that another one changed.
 
+**Several repos in one folder.** Open an agent in the parent folder of your api, web and app repos, and Changes shows the files of each
+one in its own group. A commit goes to one repo, and the button says which.
+
 **Full width.** `⇧⌘M` gives the module the whole work area. Changes then shows the diff in two columns, beside the files. Drag the line between them to resize.
 
 **Glass, dark and light.** The desktop shows blurred behind the sidebars, while terminals and modules stay

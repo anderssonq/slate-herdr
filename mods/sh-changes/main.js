@@ -27,7 +27,7 @@ import { VIEWED_KEY, rowKey, viewedOf, withViewed, progress } from "./changes-vi
 import { iconsOn } from "./file-icons.js";
 import { commitDisabledReason, commitLabel, stageAllReason } from "./commit.js";
 import { WriteGate } from "./commit-gate.js";
-import { listView, viewedLabel } from "./changes-list-view.js";
+import { listRows, listView, viewedLabel } from "./changes-list-view.js";
 import { diffView } from "./changes-diff-view.js";
 import { wideView } from "./changes-wide-view.js";
 import { FileColumn } from "./changes-column.js";
@@ -36,11 +36,16 @@ import { clickRow, keyDown, toggleWhole } from "./changes-diff-ctl.js";
 import { joinCopies, leaveCopies, openRowMenu, readOpen, takeMenuRequest } from "./changes-menu-ctl.js";
 import { MenuPopup } from "./menu-view.js";
 import { ofPick } from "./worktrees.js";
+import { REPOS_KEY, REPOS_STARTED, reposFor } from "./repos.js";
+import { activeOf, arranged, childrenBefore, isOpen, repoHead, shortName, totalOf } from "./changes-repos.js";
 import { WorktreeBar, placeNow } from "./worktree-bar.js";
 import { NO_LINES, imageSides, pictureLayout } from "./changes-image-model.js";
 import { readSides } from "./changes-image-io.js";
 
 const POLL_MS = 5000;
+// The repos that are not the active one are read again every third round.
+const OTHERS_EVERY = 3;
+const MAX_FAILS = 3;
 const COLS_MARGIN = 1.15;
 // The lists and the diff are two panels of the shared resizable stack (AC-B2-CHG-1); the commit area is below the stack.
 // The lists scroll inside their panel, so the diff and the commit area stay in the view.
@@ -66,6 +71,14 @@ export default class Module extends View {
     this.cwd = null;
     this.pin = null; // the picked worktree that `cwd` is
     this.read = null;
+    // shared() is kept on disk: a list of an earlier session goes, also when the sidebar that looks for repos is hidden.
+    if (!checking() && !globalThis[REPOS_STARTED]) {
+      globalThis[REPOS_STARTED] = true;
+      if (shared(REPOS_KEY)) setShared(REPOS_KEY, null);
+    }
+    // A folder with several repos (changes-repos.js): [{ path, read }], the path of the active one (`read` is its read), the groups the
+    // person opened or folded, and the list these came from. null: `cwd` is in one repo.
+    Object.assign(this, { repos: null, at: null, folds: new Map(), roots: null });
     this.loading = false;
     // Counts the reads and the patch reads started: an answer that is not the last one is dropped.
     this.readTicket = 0;
@@ -100,7 +113,7 @@ export default class Module extends View {
       for (let tick = 1; ; tick++) {
         await cx.sleep(POLL_MS);
         // A third of the rate while Herdr is not the app in front (idle.js); the folder watch still reads at once.
-        if (!checking() && window()?.visible && due(window().active, tick) && this.cwd && this.shown() && !this.remote()) await this.refresh(cx);
+        if (!checking() && window()?.visible && due(window().active, tick) && this.cwd && this.shown() && !this.remote()) await this.refresh(cx, tick % OTHERS_EVERY === 0);
       }
     });
   }
@@ -135,28 +148,63 @@ export default class Module extends View {
     return this.read?.state === "ready" ? [...this.read.staged, ...this.read.notStaged] : [];
   }
 
+  // Reads the repos of the folder: all of them, or the active one and those not read yet. -> [{ path, read }]
+  readRepos(roots, all) {
+    return Promise.all(roots.map(async (path) => {
+      const old = this.repos?.find((repo) => repo.path === path);
+      if (old && !all && path !== this.at) return old;
+      const read = await readChanges(io, { cwd: path, on: null }), fails = (old?.fails ?? 0) + 1;
+      // One read that fails is no news: the rows stay, and the writes ask git again anyway.
+      return read.state !== "ready" && old?.read.state === "ready" && fails < MAX_FAILS ? { path, read: old.read, fails } : { path, read };
+    }));
+  }
+
+  // The other repo of the list that holds the file `path`, or null.
+  repoOf(path) {
+    const repo = typeof path === "string" ? this.repos?.find(({ read }) => read.state === "ready" && path.startsWith(`${read.root}/`)) : null;
+    return repo && repo.path !== this.at ? repo.path : null;
+  }
+
+  // Makes another repo of the list the active one: a press on one of its files, or an open request. What was open for the old one goes.
+  // -> whether it changed; the caller reads it again: what the list says of it can be some rounds old.
+  turnTo(path, cx) {
+    const repo = this.repos?.find((one) => one.path === path);
+    if (!repo || path === this.at || repo.read.state !== "ready") return false;
+    // A read that runs is about the old one.
+    this.readTicket++;
+    this.loading = false;
+    this.at = path;
+    this.read = repo.read;
+    this.adopt(cx);
+    cx.notify();
+    return true;
+  }
+
+  activate(path, cx) {
+    if (this.turnTo(path, cx)) cx.spawn((c) => this.refresh(c, false));
+  }
+
   // Reads the repo of the folder shown; later reads keep the old rows until the new ones land.
-  async refresh(cx) {
+  async refresh(cx, all = true) {
     const { cwd, pin } = this;
     if (!cwd || this.remote()) return;
     const ticket = ++this.readTicket;
     this.loading = true;
-    const read = ofPick(await readChanges(io, { cwd, on: null }), pin);
+    const roots = this.roots;
+    const found = roots ? await this.readRepos(roots, all) : null;
+    const alone = found ? null : ofPick(await readChanges(io, { cwd, on: null }), pin);
     if (ticket !== this.readTicket || cwd !== this.cwd || pin !== this.pin) return;
     this.loading = false;
+    const repos = found && arranged(found, this.repos), active = repos && activeOf(repos, this.at, Boolean(this.gate.card) || this.input.value().trim() !== "");
+    const read = alone ?? active?.read ?? { state: "norepo" };
+    const sameList = JSON.stringify(repos) === JSON.stringify(this.repos);
+    if (!sameList) this.repos = repos;
+    this.at = active?.path ?? null;
     // The same answer as the one on screen: its objects stay and nothing is drawn again (a redraw draws the whole window).
     const same = sameRead(this.read, read), marked = this.noSig.size > 0;
     if (!same) this.read = read;
-    if (read.state === "ready") {
-      // Another repo: the card, the press read and an old outcome go. The same repo keeps them through a poll.
-      if (read.root !== this.repoRoot) { this.gate.drop(read.root, null); this.sigs = new Map(); }
-      // The field takes the draft of this repo; what was not saved of the other one is saved first.
-      if (read.root !== this.draft.root) this.input.set_value(this.draft.open(read.root));
-      this.noSig = new Set();
-      this.repoRoot = read.root;
-      this.follow(read.root, cx);
-      this.keepSelection();
-    } else {
+    if (read.state === "ready") this.adopt(cx);
+    else {
       this.draft.save();
       this.gate.cancel();
       this.unfollow();
@@ -165,8 +213,26 @@ export default class Module extends View {
       this.body = null;
       this.sigs = new Map();
     }
-    if (!same || marked) cx.notify();
+    if (!same || !sameList || marked) cx.notify();
     if (read.state === "ready") await Promise.all([this.selected ? this.loadBody(cx) : null, this.loadMarks(cx)]);
+  }
+
+  // What the module holds follows the repo of `this.read`.
+  adopt(cx) {
+    const { read } = this;
+    // Another repo: the card, the press read and an old outcome go. The same repo keeps them through a poll.
+    if (read.root !== this.repoRoot) {
+      this.gate.drop(read.root, null);
+      this.sigs = new Map();
+      // The same path can be in both: its diff is of the old one.
+      if (this.repos) Object.assign(this, { body: null, pick: null, selected: null });
+    }
+    // The field takes the draft of this repo; what was not saved of the other one is saved first.
+    if (read.root !== this.draft.root) this.input.set_value(this.draft.open(read.root));
+    this.noSig = new Set();
+    this.repoRoot = read.root;
+    this.follow(read.root, cx);
+    this.keepSelection();
   }
 
   // The signatures of the rows that have a mark: a viewed file whose content changed loses its mark at this read. A failed read keeps
@@ -209,7 +275,7 @@ export default class Module extends View {
     // One token per follow: a loop lives only while its token is the last one, so a switch never leaves two.
     const token = ++this.watchToken;
     // A change while Changes is not shown reads nothing; the poll reads when it is shown again.
-    this.stopWatch = watchRoot(cx, root, () => this.watchToken === token, (c) => { if (this.shown()) this.refresh(c); });
+    this.stopWatch = watchRoot(cx, root, () => this.watchToken === token, (c) => { if (this.shown()) this.refresh(c, false); });
   }
 
   // Ends the live watch: its token goes and the pending host watch is cancelled.
@@ -286,7 +352,8 @@ export default class Module extends View {
   selectByKey(row, cx) {
     this.select(row, cx);
     const at = listChild(this.read.staged, this.read.notStaged, row);
-    if (at !== null) this.listScroll.scroll_to_item(at);
+    if (this.repos) this.folds.set(this.at, true);
+    if (at !== null) this.listScroll.scroll_to_item(at + (this.repos ? childrenBefore(this.repos, this.folds, this.at) : 0));
   }
 
   wide() {
@@ -453,7 +520,9 @@ export default class Module extends View {
   // The yes: the gate checks the folder to show now, not the one the card was made in (AC-MOD-6).
   confirm(cx) {
     const card = this.gate.card;
-    const { cwd, pin } = placeNow(), where = { cwd: cwd ?? this.cwd, on: null };
+    const { cwd, pin } = placeNow();
+    // In a folder with several repos the card is about the active one, while that folder is still the one shown.
+    const where = { cwd: this.repos && cwd === this.cwd ? this.at : cwd ?? this.cwd, on: null };
     // The pick moved and this card is not drawn again yet: it was asked for another place.
     if (pin !== this.pin) { this.cancel(cx); return; }
     cx.spawn(async (cx) => {
@@ -510,6 +579,20 @@ export default class Module extends View {
     cx.notify();
   }
 
+  // The groups of the repos, one after another. A press on a file of another repo makes that one active first, and then acts as on any file.
+  groups(t, m, on, raw) {
+    return this.repos.flatMap((repo) => {
+      const open = isOpen(repo, this.folds), active = repo.path === this.at;
+      const head = repoHead(t, repo, open, (c) => { this.folds.set(repo.path, !open); c.notify(); });
+      if (!open || repo.read.state !== "ready") return [head];
+      if (active) return [head, ...listRows(t, { ...m, grouped: true }, on)];
+      const { staged, notStaged, op } = repo.read, scope = `${repo.path}:`;
+      const first = (run) => (...args) => { this.activate(repo.path, args.at(-1)); if (this.at === repo.path) run(...args); };
+      const acts = { ...on, select: first(raw.select), act: first(raw.act), discard: first(raw.discard), menu: first(raw.menu) };
+      return [head, ...listRows(t, { ...m, grouped: true, staged, notStaged, scope, selected: null, viewed: new Set(), ctx: { ...m.ctx, op } }, acts)];
+    });
+  }
+
   ready(t, dark) {
     const ctx = { busy: this.lock.busy, op: this.read.op, on: null };
     const selected = this.selected;
@@ -518,38 +601,46 @@ export default class Module extends View {
     this.drawn = look;
     const viewed = this.viewed();
     const grab = () => this.focus.focus();
-    const on = {
+    // A read can change the active repo before the next draw: what was drawn for the old one does nothing then.
+    const at = this.at, here = (run) => (...args) => { if (this.at === at) run(...args); };
+    // What a row does; `on`: the same, only while the repo it was drawn for is the active one.
+    const raw = {
       // A click on a row gives the keys to the lists; a key move selects without it.
-      select: (row, c) => { grab(); this.select(row, c); }, hover: (key, over, c) => this.hover(key, over, c),
-      act: (row, action, c) => this.act(row, action, c), discard: (row, c) => this.discard(row, c),
-      menu: (row, e, c) => openRowMenu(this, row, e, c), key: (e, c) => keyDown(this, e, c), press: grab,
+      select: (row, c) => { grab(); this.select(row, c); }, act: (row, action, c) => this.act(row, action, c),
+      discard: (row, c) => this.discard(row, c), menu: (row, e, c) => openRowMenu(this, row, e, c),
+    };
+    const on = {
+      select: here(raw.select), act: here(raw.act), discard: here(raw.discard), menu: here(raw.menu),
+      hover: (key, over, c) => this.hover(key, over, c), key: (e, c) => keyDown(this, e, c), press: grab,
     };
     // A view is built only where it is drawn: a collapsed section costs nothing.
-    const lists = () => listView(t, {
+    const model = () => ({
       staged: this.read.staged, notStaged: this.read.notStaged, selected: selected && rowKey(selected), hovered: this.hovered, viewed: viewed.keys,
       ctx, icons: iconsOn(panelState(layout()).modules), dark, focus: this.focus, scroll: this.listScroll,
-    }, on);
+    });
+    const lists = () => { const m = model(); return listView(t, m, on, this.repos && this.groups(t, m, on, raw)); };
     const diff = () => diffView(t, dark, {
       file: selected, pill: acts?.pill ?? null, prefs: look.prefs, wide: look.wide, oneBar: look.oneBar, note: look.note, viewed: Boolean(selected && viewed.keys.has(rowKey(selected))),
       splitReason: look.splitReason, wrapReason: look.wrapReason, wholeReason: look.wholeReason, whole: Boolean(body?.open.whole),
       viewReason: selected ? viewReason(selected, this.noSig) : null, cols: look.cols, rows: look.rows, picture: look.picture,
-      notice: body?.notice ?? null, more: body?.more ?? 0, focus: this.focusDiff, handle: this.lines,
+      notice: body?.notice ?? (selected ? null : "No changes in this repo"), more: body?.more ?? 0, focus: this.focusDiff, handle: this.lines,
       hunk: look.picked === null ? null : {
         at: look.picked, total: body.hunks.length, row: titleRows(look.rows)[look.picked], ...hunkPill(selected, body, look.picked, this.lock.busy),
       },
     }, {
-      act: on.act, hunk: (c) => this.actHunk(c), row: (key, c) => clickRow(this, key, c), key: on.key, press: () => this.focusDiff.focus(), files: (c) => this.flip("files", c), mode: (c) => this.flip("mode", c),
-      wrap: (c) => this.flip("wrap", c), whole: (c) => c.spawn((k) => toggleWhole(this, k)), viewed: (c) => selected && c.spawn((k) => this.toggleViewed(selected, false, k)),
+      act: on.act, hunk: here((c) => this.actHunk(c)), row: (key, c) => clickRow(this, key, c), key: on.key, press: () => this.focusDiff.focus(), files: (c) => this.flip("files", c), mode: (c) => this.flip("mode", c),
+      wrap: (c) => this.flip("wrap", c), whole: (c) => c.spawn((k) => toggleWhole(this, k)), viewed: here((c) => selected && c.spawn((k) => this.toggleViewed(selected, false, k))),
     });
     const commit = commitView(t, dark, {
       input: this.input, card: this.gate.card, result: this.shownResult(), busy: this.lock.busy,
-      commitLabel: commitLabel(this.read.staged.length), commitReason: this.commitReason(),
+      repo: this.repos ? this.at : null, commitLabel: commitLabel(this.read.staged.length, this.repos ? shortName(this.at) : null), commitReason: this.commitReason(),
       stageAllReason: stageAllReason({ notStaged: this.read.notStaged, busy: this.lock.busy }),
     }, {
-      commit: (c) => this.commit(c), stageAll: (c) => this.stageAll(c), confirm: (c) => this.confirm(c),
+      commit: here((c) => this.commit(c)), stageAll: here((c) => this.stageAll(c)), confirm: (c) => this.confirm(c),
       cancel: (c) => this.cancel(c), dismiss: (c) => this.dismiss(c), submit: (c) => this.submit(c),
     });
-    const buttons = [viewedLabel(t, viewed), this.refreshButton(t)];
+    // The marks are read for the active repo only: with several, a count of them would say less than it seems.
+    const buttons = [this.repos ? null : viewedLabel(t, viewed), this.refreshButton(t)];
     if (!look.column) this.column.drop();
     if (look.wide) {
       const bar = sectionHeader(t, { id: "lists", title: "Files", collapsible: false, buttons, dir: "mods/sh-changes" });
@@ -578,6 +669,7 @@ export default class Module extends View {
     if (this.remote()) {
       // Another machine: nothing is read, watched or written from here, and no row of a local repo stays.
       this.cwd = null;
+      Object.assign(this, { repos: null, at: null, roots: null });
       this.read = null;
       this.selected = null;
       this.body = null;
@@ -589,7 +681,16 @@ export default class Module extends View {
       return this.frame(t, dark, this.header(t, ""), stateLine(t, "Works on this Mac only"));
     }
     const { cwd, pin } = placeNow();
-    if (cwd !== this.cwd || pin !== this.pin) {
+    const roots = pin ? null : reposFor(shared(REPOS_KEY), cwd), moved = cwd !== this.cwd || pin !== this.pin;
+    const listed = !moved && JSON.stringify(roots) !== JSON.stringify(this.roots);
+    this.roots = roots; // before a read starts: Herdr runs the first part of a spawned task at once
+    if (moved) Object.assign(this, { repos: null, at: null, folds: new Map() });
+    if (listed) {
+      // The list of this folder came or changed. The folder was "not a repo" until now, or stops being a group.
+      if (!roots || !this.repos) Object.assign(this, { repos: null, at: null, read: null, selected: null, body: null });
+      if (!checking()) { this.loading = true; cx.spawn((c) => this.refresh(c)); }
+    }
+    if (moved) {
       // A card belongs to the worktree it was opened in.
       if (pin !== this.pin) this.gate.cancel();
       Object.assign(this, { cwd, pin });
@@ -602,7 +703,7 @@ export default class Module extends View {
     readOpen(this, cx);
     if (this.read?.state === "ready") takeMenuRequest(this, cx);
     const worktrees = this.worktrees.render(t, focused()?.cwd ?? null);
-    const state = viewState({ folder: this.cwd, read: this.read, loading: this.loading });
+    const state = viewState({ folder: this.cwd, read: this.repos && this.read?.state === "ready" ? { ...this.read, count: totalOf(this.repos) } : this.read, loading: this.loading });
     if (state.kind !== "ready") {
       const line = state.kind === "error"
         ? div().flex().flex_col().flex_1().items_center().justify_center().gap(12).px(16)
@@ -613,7 +714,8 @@ export default class Module extends View {
       const bar = sectionHeader(t, { id: "lists", title: "Files", collapsible: false, buttons: [this.refreshButton(t)], dir: "mods/sh-changes" });
       return this.frame(t, dark, this.header(t, ""), worktrees, bar, line);
     }
-    const context = headerText(this.read.count, branchLabel(this.read.branch));
+    const context = this.repos ? `${headerText(totalOf(this.repos), null)} in ${this.repos.length} ${this.repos.length === 1 ? "repo" : "repos"}`
+      : headerText(this.read.count, branchLabel(this.read.branch));
     return this.frame(t, dark, this.header(t, context), worktrees, ...this.ready(t, dark));
   }
 }
