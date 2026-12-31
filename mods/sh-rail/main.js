@@ -10,6 +10,8 @@ import { RAIL_ORDER_KEY, RAIL_GEOMETRY, readRailOrder, storedOrder, moveRail, ra
 import { changedCount, statusArgs } from "./badge.js";
 import { isDark } from "./tokens.js";
 import { due } from "./idle.js";
+import { terminalOpen } from "./open-host.js";
+import { openId } from "./open-request.js";
 import { PIN_KEY, WORKTREES_KEY, changedElsewhere, listFor, placeOf, rootOf } from "./worktrees.js";
 
 const MODULES = [["files", "Files"], ["search", "Search"], ["changes", "Changes"], ["git", "Git"], ["vault", "Vault"], ["subagents", "Agents"], ["browser", "Browser"]];
@@ -30,6 +32,7 @@ export default class Rail extends View {
     this.syncing = false;
     this.tried = null;
     this.drag = null;
+    this.opener = terminalOpen();
     // Subagents: view memory only. The target is the followed terminal; a ticket drops the answer of an old target or cycle.
     this.subTarget = null;
     this.subTicket = 0;
@@ -44,8 +47,9 @@ export default class Rail extends View {
     });
     cx.spawn(async (cx) => {
       for (;;) {
-        this.command(await nextCommand());
-        cx.notify();
+        const name = await nextCommand(), open = openId(name);
+        if (open) cx.spawn(() => this.opener.take(open));
+        else { this.command(name); cx.notify(); }
       }
     });
     cx.spawn(async (cx) => {
@@ -60,6 +64,7 @@ export default class Rail extends View {
       for (;;) {
         await cx.sleep(THEME_MS);
         if (checking()) continue;
+        this.opener.tick();
         const t = theme();
         if (themeKey(t) !== this.themeKey) { this.sync(t); cx.notify(); }
       }
