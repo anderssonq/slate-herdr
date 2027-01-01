@@ -397,10 +397,12 @@ export default class Module extends View {
   }
 
   // Shows the line a Search hit named: it is selected, and the Editor scrolls to a selection.
-  // A request is read in render, and Herdr refuses set_selected_range there: the selection runs from a task (R64).
+  // A request is read in render, and Herdr refuses set_selected_range there: the selection runs from a task (R64), after a wait, because the
+  // task starts inside that render.
   showLine(doc, line, cx) {
     if (doc.loading) { doc.line = line; return; }
     cx.spawn(async (cx2) => {
+      await null;
       if (this.doc !== doc || !doc.state) return;
       const range = hitRange(doc.state.value(), line);
       if (range) doc.state.set_selected_range(range);
@@ -765,8 +767,10 @@ export default class Module extends View {
     if (shown && !this.wasShown && this.doc?.edited && !this.asking) this.asking = leavePlan({ edited: true, intent: { type: "reload" } }).pending;
     this.wasShown = shown;
     if (this.context.stale && shown) { this.context.stale = false; this.refresh(cx); }
-    this.readRequest(cx);
-    this.consumeMenu(cx);
+    // Both act while this render runs, before it draws what they change: a notify() is not needed, and Herdr refuses it here.
+    const quiet = { notify() {}, spawn: (...args) => cx.spawn(...args) };
+    this.readRequest(quiet);
+    this.consumeMenu(quiet);
     this.retheme(t, cx);
     const cwd = this.context.cwd;
     const rows = drawRows(this, dark);
