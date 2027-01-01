@@ -41,7 +41,6 @@ a44d34538ddc2de75770c68f09e1d4fb62f3f0599759431f9b0eb7c48d81a9bc  tests/support/
 da66a8f247063d44ae39c7cefea17423dc72f508139af301b2b99746148badad  tests/critical-files-d1-review.test.js
 430867010d226ba56b458a13a55264cb16b10cb5d3399376844afbccb42fe178  tests/critical-changes-d2b-hunk.test.js
 8ded4e341681ce857899fbfb3e59c9b2e88889e8ff617c3611210360e80c4c56  tests/critical-git-ops-refs.test.js
-df6f09349f1dd249e945b064199473dc598e0892f6bc4dbe62608b267321b4c8  tests/critical-git-ops-stash.test.js
 09569da4c1d5e3a153d25be855181fb21b615067356ccb49e8ae06011dde2891  tests/critical-git-ops-names.test.js
 5f01a184d0535236c8d3a612058e421922eb1840dbffac9cb7093f1f47a0dec0  tests/critical-git-ops-files.test.js
 c63c0b57002937f84abfe657b1507df9bdcdab5e9cb29cb20b648a40654f4263  tests/critical-replace-apply.test.js
@@ -97,3 +96,4 @@ e33e06f01d08c7adbcfcc36bbccd592e6ff1567c949119b901297c68923b860f  tests/critical
 d1c8c391a4694bf588487c677b70831451d02a17d671806a3a07f721c4ec8dec  tests/critical-agents-privacy.test.js
 1410b78a33c087dde165e4697192891d1e7a632b3fcd2b84b97e6e216cd27ea2  tests/critical-agents-open.test.js
 f0d0ea3323a75108ddf10aac4afe1b90454b76afc8bb0fac45174fcf124d66d3  tests/support/agents-kit.js
+6823b79c090b497dd7e4b53a8a7c623e06d8119207a10084829fa0b1dc956983  tests/critical-git-ops-stash.test.js
