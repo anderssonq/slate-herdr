@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
-## Unreleased
+## 1.13.0
 
 After an update, copy these mods: `sh-side`, `sh-changes`, `sh-rail` and `sh-pane`. The layout, the keys and the themes do not change.
 
