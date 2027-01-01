@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy this mod: `sh-side`. The layout, the keys and the themes do not change.
+
+### Added
+- `slate-peers`: a command that lists the other agents of the space, with their state, their repo and the leader.
+- `slate-leader`: a skill for Claude Code. The leader shows a plan, shares the parts with the agents of its space, and checks the result. Both are optional: [how to add them](docs/MAINTAINING.md#30-a-leader-that-shares-work).
+
 ## 1.13.2
 
 After an update, copy this mod: `sh-vault`. The layout, the keys and the themes do not change.
