@@ -777,7 +777,8 @@ export default class Vault extends View {
     const extras = extrasOf(t, dark), on = this.callbacks();
     this.followVault(cx);
     this.takeMenu(cx);
-    this.readRequest(cx);
+    // It runs inside this render, before the question it may ask is drawn: a notify() is not needed, and Herdr refuses it here.
+    this.readRequest({ notify() {}, spawn: (...args) => cx.spawn(...args) });
     this.readUnread(cx);
     const state = vaultState({ vault: this.vault, loading: this.loading && this.all.length === 0, error: this.listError });
     const editing = Boolean(this.editor);
