@@ -51,6 +51,13 @@ test("AC-D4-OP-1 a repo with no commit: a request of the six, posted by hand, op
 
 const copyButton = (m) => m.k.walk(m.byId("git-result")).find((n) => n.onClick && m.k.texts(n).includes("Copy")) ?? null;
 const backLine = (m) => m.texts("git-result").find((s) => /^git stash store -m /.test(String(s)));
+// The loops below bring a stash back and drop it again with git itself. A read of the list that lands between the two shows one stash too
+// many, and then `stash@{n}` on screen is another stash: wait until the list on screen is the list of git. `view.refresh` does not wait
+// for it: the panel reads the stashes in a task of its own.
+const listIsFresh = async (m) => {
+  const real = m.world().stash.map(([h]) => h).join();
+  assert.ok(await m.until(() => (m.view.refs.stashes ?? []).map((s) => s.hash).join() === real), "the list on screen is the list of git");
+};
 const sane = (text) => String(text).replace(/[\u0000-\u001f\u007f]/g, " ");
 
 test("AC-D4-OP-4 Pop of a stash with a version staged apart: Pop puts back the working files only, so its outcome gives the hash and the way back, as Drop does; the command brings the staged version back", async () => {
@@ -210,6 +217,7 @@ for (const shell of ["sh", "zsh"]) {
       ex.list = HOSTILE.map((msg, i) => ({ msg, hash: stashOf(repo, msg, lines("one", "two", "three", `M${i}`)) }));
     } });
     for (const [i, msg] of HOSTILE.entries()) {
+      await listIsFresh(m);
       const before = m.world();
       const entry = before.stash.find(([h]) => h === m.extra.list[i].hash);
       assert.ok(entry, JSON.stringify(msg));
@@ -339,6 +347,7 @@ test("AC-D4-OP-4 the command to copy holds single quotes only (nothing in double
   const messages = ["it's \"quoted\" $(touch pwned) `touch pwned` back\\slash", "plain", "'", "a''b"];
   const m = await mount({ setup: (repo, ex) => { Object.assign(ex, fixture(repo)); ex.list = messages.map((msg, i) => ({ msg, hash: stashOf(repo, msg, lines("one", "two", "three", `M${i}`)) })); } });
   for (const [i, msg] of messages.entries()) {
+    await listIsFresh(m);
     const w = m.world(), at = w.stash.findIndex(([h]) => h === m.extra.list[i].hash), entry = w.stash[at];
     await m.ask("git-refs-list", `stash@{${at}}`, "Drop…");
     await confirmed(m);
