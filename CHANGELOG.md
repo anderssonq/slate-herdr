@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy this mod: `sh-vault`. The layout, the keys and the themes do not change.
+
+### Fixed
+- A note opened in Vault from another module while the open note has unsaved edits shows the question Save, Discard or Cancel at once.
+
 ## 1.13.1
 
 After an update, copy these mods: `sh-git` and `sh-files`. The layout, the keys and the themes do not change.
