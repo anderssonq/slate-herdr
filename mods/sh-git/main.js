@@ -581,9 +581,10 @@ export default class Module extends View {
       this.unfollow();
       if (!checking()) { this.loading = true; cx.spawn((c) => this.refresh(c)); }
     }
-    // Applied from a task: it can select, store sections and read, and render does none of these.
+    // Applied from a task: it can select, store sections and read, and render does none of these. Herdr starts the task inside this render,
+    // where notify() throws: so it waits first.
     noteRequest(this);
-    if (canAnswer(this)) cx.spawn((c) => { readRequest(this, c); c.notify(); });
+    if (canAnswer(this)) cx.spawn(async (c) => { await c.sleep(0); readRequest(this, c); c.notify(); });
     const state = gitState({ folder: this.cwd, read: this.read, loading: this.loading });
     if (state.kind !== "ready") {
       const line = state.kind === "error"

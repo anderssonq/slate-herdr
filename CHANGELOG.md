@@ -2,6 +2,16 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## Unreleased
+
+After an update, copy these mods: `sh-git` and `sh-files`. The layout, the keys and the themes do not change.
+
+### Fixed
+- A row of the right-click menu of Git, and a commit opened in Git from another module, show their result at once.
+- New file, New folder and Rename in the right-click menu of Files give the keyboard to the name field.
+- A file opened in Files from another module, and the changes of its right-click menu, no longer show "This view could not be re-rendered".
+- A line opened from another module in the file that Files shows already is selected.
+
 ## 1.13.0
 
 After an update, copy these mods: `sh-side`, `sh-changes`, `sh-rail` and `sh-pane`. The layout, the keys and the themes do not change.

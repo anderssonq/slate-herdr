@@ -297,9 +297,9 @@ function focusField(input, text, cx) {
   cx.spawn(async (cx2) => {
     if (ui.epoch !== epoch) return;
     input.set_value(text);
-    cx2.notify();
     await cx2.sleep(30);
     input.focus();
+    cx2.notify(); // after the wait: Herdr starts a task inside the render that spawns it, where notify() throws
   });
 }
 

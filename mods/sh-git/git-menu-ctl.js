@@ -102,7 +102,8 @@ export function takeMenuRequest(view, cx) {
   const request = pendingMenu(shared(MENU_KEY), { mod: MOD, handled: new Set([...ran, view.menuFound]), now: Date.now() });
   const act = OPS.get(request?.op), target = request?.target ?? {};
   if (!act || (copies.has(target.copy) && target.copy !== view.copyId)) return;
-  cx.spawn((c) => {
+  cx.spawn(async (c) => {
+    await c.sleep(0); // Herdr starts a task inside the render that spawns it, where notify() throws
     if (ran.has(request.id) || view.read?.state !== "ready") return;
     ran.add(request.id);
     if (target.root && target.root !== view.read.root) notify({ title: "That menu was opened in another repo. Nothing was done.", level: "info" });
