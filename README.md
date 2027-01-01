@@ -96,6 +96,10 @@ in a terminal, or a press on one in Vault or Agents, asks where to open it: here
 **"Write a note and open it."** Ask the agent in the terminal, and the note shows in Vault, or the file in Files at its line. The agent runs
 `slate-open <path>[:line]`, a small script you link once: [how to add it](docs/MAINTAINING.md#28-open-a-note-or-a-file-from-a-terminal).
 
+**"Share this with the others."** Mark a Claude Code agent as the leader of its space and give it the `slate-leader` skill. It shows you a plan,
+sends the parts to the free agents or opens new ones, and checks what they return. You still approve everything:
+[how to add it](docs/MAINTAINING.md#30-a-leader-that-shares-work).
+
 **One search for everything.** `⇧⌘P`, or a press on "Search or run", finds a space by its name, branch or machine,
 an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
 
@@ -189,7 +193,7 @@ herdr-app do layout.switch '{"name":"slate-herdr"}'
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | Search uses `git grep`, and Replace is off. |
 | [gh](https://cli.github.com), logged in | Git shows no pull requests. |
 | [terminal-browser](https://github.com/zenbu-labs/terminal-browser) (`brew install terminal-browser`) | Browser opens no pages. |
-| `jq` (macOS 15 or later has it) | `slate-open` does not work. |
+| `jq` (macOS 15 or later has it) | `slate-open` and `slate-peers` do not work. |
 | The `SubagentStop` hook in [`hooks/`](hooks) | A subagent that was left behind can stay as Working. [How to add it](docs/MAINTAINING.md#the-subagentstop-hook-delivery-1b-r180-to-r184). |
 
 </details>
