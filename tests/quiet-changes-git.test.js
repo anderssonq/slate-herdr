@@ -51,7 +51,16 @@ async function mount(mod, prepare, ready) {
   // The poll loop of init waits here: `tick()` ends its wait, as 5 s would.
   const waits = [], sleep0 = cx.sleep;
   cx.sleep = (ms) => (ms >= 1000 ? new Promise((resolve) => { waits.push(resolve); }) : sleep0(ms));
-  const tick = async () => { waits.shift()?.(); await sleep(250); };
+  // A round ends when the loop waits again, however long its git commands take; the pause after it lets a read too many show.
+  const tick = async () => {
+    waits.shift()?.();
+    const end = Date.now() + 10000;
+    while (!waits.length) {
+      assert.ok(Date.now() < end, "the round of the poll loop ended");
+      await sleep(10);
+    }
+    await sleep(250);
+  };
   win.active = true;
   cx.spawn = (task) => Promise.resolve().then(() => task(cx)).catch((e) => { errors.push(e); });
   const view = new Module();
@@ -73,6 +82,8 @@ const changes = () => mount("changes", (repo) => { repo.put("a.txt", "one\ntwo\n
   (k, tree) => k.texts(tree).includes("a.txt") && !k.texts(tree).includes("Loading…"));
 const git = () => mount("git", (repo) => { repo.put("a.txt", "one\ntwo\n"); repo.git("commit", "-q", "-am", "second commit"); },
   (k, tree, view) => k.groups(tree).length > 0 && view.selected);
+// A new minute draws the ages again (QUIET-GIT-6): a test that counts no redraw starts with enough of the minute left.
+const roomInMinute = async () => { const left = 60000 - (Date.now() % 60000); if (left < 10000) await sleep(left + 50); };
 const logs = (calls) => calls.filter((words) => words.includes("log") && words.includes("--topo-order")).length;
 
 test("QUIET-CHG-1 Changes: a poll that reads the same lists notifies nothing and keeps the read and the selected row", async () => {
@@ -132,6 +143,7 @@ test("QUIET-CHG-4 Changes: with a Viewed mark that still holds, a poll notifies 
 
 test("QUIET-GIT-1 Git: a poll with no change notifies nothing, keeps the read and its history model, and runs no git log", async () => {
   const m = await git();
+  await roomInMinute();
   await m.poll();
   const { read } = m.view, model = m.view.historyOf(read), before = m.cx.notifies, logged = logs(m.calls);
   await m.poll();
@@ -145,6 +157,7 @@ test("QUIET-GIT-1 Git: a poll with no change notifies nothing, keeps the read an
 
 test("QUIET-GIT-6 Git: a poll in a new minute notifies, so the ages of the commits are drawn again", async () => {
   const m = await git();
+  await roomInMinute();
   await m.poll();
   m.view.historyOf(m.view.read);
   const before = m.cx.notifies;
