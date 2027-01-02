@@ -96,9 +96,9 @@ in a terminal, or a press on one in Vault or Agents, asks where to open it: here
 **"Write a note and open it."** Ask the agent in the terminal, and the note shows in Vault, or the file in Files at its line. The agent runs
 `slate-open <path>[:line]`, a small script you link once: [how to add it](docs/MAINTAINING.md#28-open-a-note-or-a-file-from-a-terminal).
 
-**"Share this with the others."** Mark a Claude Code agent as the leader of its space and give it the `slate-leader` skill. It shows you a plan,
-sends the parts to the free agents or opens new ones, and checks what they return. You still approve everything:
-[how to add it](docs/MAINTAINING.md#30-a-leader-that-shares-work).
+**"What are the others doing?"** Mark a Claude Code agent as the leader of its space and give it the `slate-leader` skill. It reads the terminals
+of the other agents, asks one a short question when the screen does not say it, and tells you who does what and who waits for you:
+[how to add it](docs/MAINTAINING.md#30-a-leader-that-knows-the-space).
 
 **One search for everything.** `⇧⌘P`, or a press on "Search or run", finds a space by its name, branch or machine,
 an agent by its task, space, program or state ("needs you"), and every command. `↵` takes you there.
