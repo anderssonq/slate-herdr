@@ -2,6 +2,13 @@
 
 Versions follow [SemVer](https://semver.org): a new feature raises the second number, a fix the third one. Each version is a git tag.
 
+## 1.15.0
+
+After an update, copy the skill `slate-leader` again if you use it. The mods, the layout, the keys and the themes work as before.
+
+### Changed
+- `slate-leader`: the leader no longer shares work with the other agents. It reads their terminals, asks one a short question when the screen does not say it, and tells you who does what. To split a task, use subagents.
+
 ## 1.14.0
 
 After an update, copy this mod: `sh-side`. The layout, the keys and the themes do not change.
