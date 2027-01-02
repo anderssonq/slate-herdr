@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lists the other coding agents of this space. For the agent in a terminal of Herdr, before it offers to share work. It only reads.
+# Lists the other coding agents of this space. For the agent in a terminal of Herdr, to know who else works here. It only reads.
 #
 #   peers.sh
 #

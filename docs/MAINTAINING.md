@@ -497,9 +497,9 @@ How it works:
 - Herdr starts the task of `cx.spawn` inside the render that calls it, and `cx.notify()` throws there. In a task that starts from a render, `await c.sleep(0)` before the first change of the view. The test kits start it later, so they do not show it: use `asInHerdr` of `tests/changes-repos.test.js`.
 - The leader: a right click on an agent sets the terminal labels `slate.leader` and `herdr.pinned` (`mods/sh-side/side-leader.js`). One for each space, always pinned; to archive it ends the role. `hc ls --json` does not print labels: find it with `hc ls --json --label slate.leader=1`.
 
-## 30. A leader that shares work
+## 30. A leader that knows the space
 
-The hat of section 29 is a mark. `slate-peers` and the skill `slate-leader` let the agent that has it work as a leader. Claude Code only: Codex cannot answer, because its sandbox refuses `hc`, and it reports no state. Three steps, once:
+The hat of section 29 is a mark. `slate-peers` and the skill `slate-leader` let the agent that has it know what the other agents of the space do. The leader must be Claude Code. It can read the screen of every program, but it asks only Claude Code: Codex reports no state, so nobody knows if it is free. Three steps, once:
 
 1. Put the command in the PATH: `ln -s ~/.config/herdr-app/mods/sh-side/peers.sh ~/.local/bin/slate-peers`.
 2. Give Claude Code the skill: copy `skills/slate-leader` into `~/.claude/skills/`.
@@ -508,8 +508,7 @@ The hat of section 29 is a mark. `slate-peers` and the skill `slate-leader` let 
 How it works:
 
 - `slate-peers` only reads (`hc get` and `hc ls`). The folder comes from `foreground.cwd` of `hc get`: the `cwd` of `hc ls` is where the terminal opened. The space of a terminal is its label `herdr.space`. The columns, the states and the exit codes are at the top of `mods/sh-side/peers.sh`.
-- `free` is `idle` or `done`, and `done` is also the state of an agent that asked the person something in words. So the leader reads the screen before it sends. `hc send --if idle` refuses `done`.
-- The leader shows a plan and sends nothing before a yes. It sends to a free agent or opens a new one with the model of the plan. Each brief has an id and ends with one `DONE` or `QUESTION` message.
-- A terminal that the leader opens is its child: Herdr tells the leader when it is blocked, and closes it with the leader.
-- It approves nothing for the person. The skill says it, and the permission mode of each agent still decides: the skill is text, not a lock.
-- A folder that Claude Code does not know yet opens with the question to trust it. The leader leaves that answer to the person.
+- `free` is `idle` or `done`, and `done` is also the state of an agent that asked the person something in words. So the leader reads the screen before it asks. `hc send --if idle` refuses `done`.
+- The leader looks first (`hc read`, which changes nothing) and asks only a free agent, one short question. The agent answers in its own terminal and the leader reads it there: asked to send the answer with `hc send`, an agent refused, because the request came from another agent.
+- It gives no work to the other agents. Version 1.14.0 did, and it was taken out: each agent asked the person in its own terminal before it wrote, and the permission questions of Claude Code stay there in any case. Subagents split a task without that.
+- The skill is text, not a lock: the permission mode of each agent still decides.

@@ -8,7 +8,7 @@ After an update, copy this mod: `sh-side`. The layout, the keys and the themes d
 
 ### Added
 - `slate-peers`: a command that lists the other agents of the space, with their state, their repo and the leader.
-- `slate-leader`: a skill for Claude Code. The leader shows a plan, shares the parts with the agents of its space, and checks the result. Both are optional: [how to add them](docs/MAINTAINING.md#30-a-leader-that-shares-work).
+- `slate-leader`: a skill for Claude Code. The leader shows a plan, shares the parts with the agents of its space, and checks the result. Both are optional: [how to add them](docs/MAINTAINING.md#30-a-leader-that-knows-the-space).
 
 ## 1.13.2
 
